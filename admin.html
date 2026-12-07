@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ОРБИТА — Панель Управления</title>
-    <link rel="icon" type="image/png" href="ssma.png">
+    <title>МАРКСИСТСКАЯ ИНИЦИАТИВА — Панель Управления</title>
+    <link rel="icon" type="image/png" href="https://res.cloudinary.com/skz6q5pl/image/upload/v1796658320/z5omz0p8c1xmp7vxexez.png">
     
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Montserrat:wght@500;700;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=VT323&family=Montserrat:wght@500;700;900&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
     
     <script type="module">
@@ -53,7 +53,7 @@
         function showAdminPanel() {
             document.getElementById('auth-container').style.display = 'none';
             document.getElementById('admin-content').style.display = 'block';
-            document.getElementById('admin-email').textContent = currentUser?.email || 'Администратор ОРБИТЫ';
+            document.getElementById('admin-email').textContent = currentUser?.email || 'Администратор';
             loadAllData();
         }
 
@@ -100,7 +100,7 @@
             const attachmentsHtml = (data.attachments && data.attachments.length > 0)
                 ? `<div class="attachments-list">${data.attachments.map(a => `<a href="${a.url}" target="_blank" class="attachment-link"><i class="material-icons-round">attach_file</i> ${a.name || 'Файл'}</a>`).join('')}</div>`
                 : '';
-            return `<h3>${data.title || "[Без заголовка]"}</h3>${authorHtml}<div class="scroll-content"><p>${data.text || ""}</p>${mediaHtml}${attachmentsHtml}</div>`;
+            return `<div class="win95-titlebar"><span>POST.DAT</span><span>[X]</span></div><h3>${data.title || "[Без заголовка]"}</h3>${authorHtml}<div class="scroll-content"><p>${data.text || ""}</p>${mediaHtml}${attachmentsHtml}</div>`;
         }
         function renderPhoto(data) {
             let mediaHtml = '';
@@ -110,7 +110,7 @@
             const attachmentsHtml = (data.attachments && data.attachments.length > 0)
                 ? `<div class="attachments-list">${data.attachments.map(a => `<a href="${a.url}" target="_blank" class="attachment-link"><i class="material-icons-round">attach_file</i> ${a.name || 'Файл'}</a>`).join('')}</div>`
                 : '';
-            return `<h3 class="media-title-center">${data.title || "[Без заголовка]"}</h3>${authorHtml}<div class="scroll-content">${mediaHtml}<p class="media-text-bottom">${data.text || ""}</p>${attachmentsHtml}</div>`;
+            return `<div class="win95-titlebar"><span>PHOTO.BMP</span><span>[X]</span></div><h3 class="media-title-center">${data.title || "[Без заголовка]"}</h3>${authorHtml}<div class="scroll-content">${mediaHtml}<p class="media-text-bottom">${data.text || ""}</p>${attachmentsHtml}</div>`;
         }
         function renderVideo(data) {
             const url = data.mediaUrl || data.mediaUrls?.[0] || '';
@@ -118,7 +118,7 @@
             const attachmentsHtml = (data.attachments && data.attachments.length > 0)
                 ? `<div class="attachments-list">${data.attachments.map(a => `<a href="${a.url}" target="_blank" class="attachment-link"><i class="material-icons-round">attach_file</i> ${a.name || 'Файл'}</a>`).join('')}</div>`
                 : '';
-            return `<h3 class="media-title-center">${data.title || "[Без заголовка]"}</h3>${authorHtml}<div class="scroll-content">${url ? `<video src="${url}" controls class="loaded-media"></video>` : ''}<p class="media-text-bottom">${data.text || ""}</p>${attachmentsHtml}</div>`;
+            return `<div class="win95-titlebar"><span>VIDEO.AVI</span><span>[X]</span></div><h3 class="media-title-center">${data.title || "[Без заголовка]"}</h3>${authorHtml}<div class="scroll-content">${url ? `<video src="${url}" controls class="loaded-media"></video>` : ''}<p class="media-text-bottom">${data.text || ""}</p>${attachmentsHtml}</div>`;
         }
         function renderMusic(data) {
             const url = data.mediaUrl || data.mediaUrls?.[0] || '';
@@ -126,7 +126,7 @@
             const attachmentsHtml = (data.attachments && data.attachments.length > 0)
                 ? `<div class="attachments-list">${data.attachments.map(a => `<a href="${a.url}" target="_blank" class="attachment-link"><i class="material-icons-round">attach_file</i> ${a.name || 'Файл'}</a>`).join('')}</div>`
                 : '';
-            return `<h3 class="media-title-center">${data.title || "[Без заголовка]"}</h3>${authorHtml}<div class="scroll-content">${url ? `<audio src="${url}" controls class="audio-player-custom"></audio>` : ''}<p class="media-text-bottom">${data.text || ""}</p>${attachmentsHtml}</div>`;
+            return `<div class="win95-titlebar"><span>TRACK.WAV</span><span>[X]</span></div><h3 class="media-title-center">${data.title || "[Без заголовка]"}</h3>${authorHtml}<div class="scroll-content">${url ? `<audio src="${url}" controls class="audio-player-custom"></audio>` : ''}<p class="media-text-bottom">${data.text || ""}</p>${attachmentsHtml}</div>`;
         }
         function renderBook(data) {
             const coverUrl = data.mediaUrl || '';
@@ -136,6 +136,7 @@
                 ? `<div class="attachments-list">${data.attachments.map(a => `<a href="${a.url}" target="_blank" class="attachment-link"><i class="material-icons-round">attach_file</i> ${a.name || 'Файл'}</a>`).join('')}</div>`
                 : '';
             return `
+                <div class="win95-titlebar"><span>BOOK.TXT</span><span>[X]</span></div>
                 <h3>${data.title || "[Без заголовка]"}</h3>
                 ${authorHtml}
                 <div class="scroll-content">
@@ -226,7 +227,8 @@
                     container.innerHTML += `
                         <div class="card">
                             <div class="card-body-content">
-                                <div class="quote-preview">«${data.text}» — <span style="font-style: italic; color:var(--poster-yellow);">${data.author}</span></div>
+                                <div class="win95-titlebar"><span>QUOTE.TXT</span><span>[X]</span></div>
+                                <div class="quote-preview">«${data.text}» — <span style="font-style: italic; color:var(--accent-red-bright);">${data.author}</span></div>
                             </div>
                             <div class="admin-actions">
                                 <button class="action-btn edit-btn" onclick="openEditQuote('${id}', '${safeText}', '${safeAuthor}')">Изменить</button>
@@ -316,7 +318,7 @@
             document.getElementById("edit-text").value = currentText || "";
             document.getElementById("edit-author").value = currentAuthor || "";
             document.getElementById("edit-upload-status").innerText = currentMediaUrl ? "Файл прикреплен" : "Файла нет";
-            document.getElementById("edit-upload-status").style.color = "var(--poster-yellow)";
+            document.getElementById("edit-upload-status").style.color = "var(--accent-red-bright)";
             
             const fileStatus = document.getElementById("edit-file-status");
             if (fileStatus) fileStatus.innerText = currentFileUrl ? "Файл книги прикреплен" : "Файл книги не выбран";
@@ -333,7 +335,7 @@
             const list = document.getElementById("edit-attachments-list");
             if (!list) return;
             if (currentEditAttachments.length === 0) {
-                list.innerHTML = `<p style="color:#888; font-size:0.85rem;">Нет прикреплённых файлов.</p>`;
+                list.innerHTML = `<p style="color:#888; font-size:0.95rem;">Нет прикреплённых файлов.</p>`;
                 return;
             }
             list.innerHTML = currentEditAttachments.map((a, idx) => `
@@ -363,7 +365,7 @@
             formData.append('upload_preset', uploadPreset);
             const status = document.getElementById("edit-upload-status");
             try {
-                status.innerText = "Загрузка..."; status.style.color = "#FFD000";
+                status.innerText = "Загрузка..."; status.style.color = "#FF5252";
                 let resourceType = "image";
                 if (currentEditCollection === "video" || currentEditCollection === "music") resourceType = "video";
                 if (currentEditCollection === "books") resourceType = "image";
@@ -374,7 +376,7 @@
                 status.innerText = "Файл успешно заменен!"; status.style.color = "#00E676";
             } catch (error) {
                 alert("Ошибка: " + error.message);
-                status.innerText = "Ошибка загрузки"; status.style.color = "#FF1744";
+                status.innerText = "Ошибка загрузки"; status.style.color = "#FF2A2A";
             }
         };
 
@@ -386,7 +388,7 @@
             formData.append('upload_preset', uploadPreset);
             const status = document.getElementById("edit-file-status");
             try {
-                status.innerText = "Загрузка файла..."; status.style.color = "#FFD000";
+                status.innerText = "Загрузка файла..."; status.style.color = "#FF5252";
                 const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/raw/upload`, { method: 'POST', body: formData });
                 if (!response.ok) throw new Error("Ошибка загрузки");
                 const data = await response.json();
@@ -394,7 +396,7 @@
                 status.innerText = "Файл книги успешно загружен!"; status.style.color = "#00E676";
             } catch (error) {
                 alert("Ошибка: " + error.message);
-                status.innerText = "Ошибка загрузки файла"; status.style.color = "#FF1744";
+                status.innerText = "Ошибка загрузки файла"; status.style.color = "#FF2A2A";
             }
         };
 
@@ -403,7 +405,7 @@
             if (!files || files.length === 0) return;
             const status = document.getElementById("edit-attachment-status");
             try {
-                status.innerText = "Загрузка файлов..."; status.style.color = "#FFD000";
+                status.innerText = "Загрузка файлов..."; status.style.color = "#FF5252";
                 for (let i = 0; i < files.length; i++) {
                     const formData = new FormData();
                     formData.append('file', files[i]);
@@ -417,7 +419,7 @@
                 renderEditAttachmentsList();
             } catch (error) {
                 alert("Ошибка: " + error.message);
-                status.innerText = "Ошибка загрузки"; status.style.color = "#FF1744";
+                status.innerText = "Ошибка загрузки"; status.style.color = "#FF2A2A";
             }
         };
 
@@ -529,6 +531,7 @@
 
             return `
                 <div class="card" style="max-width: 100%;">
+                    <div class="win95-titlebar"><span>PREVIEW.EXE</span><span>[X]</span></div>
                     <h3>${safeTitle}</h3>
                     ${authorSlot}
                     <div class="scroll-content">
@@ -539,9 +542,9 @@
                     </div>
                     <div class="card-footer-bar">
                         <div class="google-plus-rating">
-                            <button class="btn-vote btn-vote-plus" title="Поддержать (+1)"><i class="material-icons-round">add</i></button>
+                            <button class="btn-vote btn-vote-plus" title="Поддержать (+1)"><i class="material-icons-round">favorite_border</i></button>
                             <span class="rating-score neutral">0</span>
-                            <button class="btn-vote btn-vote-minus" title="Отрицательно (-1)"><i class="material-icons-round">remove</i></button>
+                            <button class="btn-vote btn-vote-minus" title="Отрицательно (-1)"><i class="material-icons-round">thumb_down_alt</i></button>
                         </div>
                     </div>
                 </div>
@@ -654,7 +657,7 @@
                                 imgCodesContainer.appendChild(badge);
                             });
                         }
-                    } catch (error) { uploadStatus.innerText = "Ошибка загрузки"; uploadStatus.style.color = "#FF1744"; }
+                    } catch (error) { uploadStatus.innerText = "Ошибка загрузки"; uploadStatus.style.color = "#FF2A2A"; }
                 });
             }
 
@@ -670,13 +673,13 @@
                     formData.append('file', file);
                     formData.append('upload_preset', uploadPreset);
                     try {
-                        status.innerText = "Загрузка файла..."; status.style.color = "#FFD000";
+                        status.innerText = "Загрузка файла..."; status.style.color = "#FF5252";
                         const response = await fetch(`https://api.cloudinary.com/v1_1/${cloudName}/raw/upload`, { method: 'POST', body: formData });
                         if (!response.ok) throw new Error("Ошибка загрузки");
                         const data = await response.json();
                         window.uploadedBookFileUrl = data.secure_url;
                         status.innerText = "Файл успешно загружен!"; status.style.color = "#00E676";
-                    } catch (error) { status.innerText = "Ошибка загрузки"; status.style.color = "#FF1744"; }
+                    } catch (error) { status.innerText = "Ошибка загрузки"; status.style.color = "#FF2A2A"; }
                 });
             }
 
@@ -690,7 +693,7 @@
                     const status = document.getElementById('attachment-status');
                     const list = document.getElementById('attachments-list');
                     try {
-                        status.innerText = "Загрузка файлов..."; status.style.color = "#FFD000";
+                        status.innerText = "Загрузка файлов..."; status.style.color = "#FF5252";
                         for (let i = 0; i < files.length; i++) {
                             const formData = new FormData();
                             formData.append('file', files[i]);
@@ -706,7 +709,7 @@
                             list.appendChild(item);
                         }
                         status.innerText = `Прикреплено файлов: ${uploadedAttachments.length}`; status.style.color = "#00E676";
-                    } catch (error) { status.innerText = "Ошибка загрузки"; status.style.color = "#FF1744"; }
+                    } catch (error) { status.innerText = "Ошибка загрузки"; status.style.color = "#FF2A2A"; }
                 });
             }
 
@@ -806,38 +809,67 @@
 
         const styles = `
             :root {
-                --bg-dark: #0D0D11;
-                --poster-yellow: #FFD000;
-                --poster-black: #111115;
-                --poster-red: #D61C1C;
-                --surface-card: rgba(18, 18, 24, 0.94);
-                --border-poster: #FFD000;
-                --text-main: #FFFFFF;
-                --text-muted: #A4A4B5;
+                --bg-dark: #0c0e12;
+                --win95-dark: #1c2026;
+                --win95-surface: #232830;
+                --win95-recessed: #121519;
+                --win95-hi: #4b5563;
+                --win95-lo: #060709;
+                --accent-red: #FF2A2A;
+                --accent-red-bright: #FF5252;
+                --accent-red-dark: #7A0C0C;
+                --poster-black: #0c0e12;
+                --text-main: #f3f4f6;
+                --text-muted: #9ca3af;
             }
-            * { margin: 0; padding: 0; box-sizing: border-box; }
-            body { background-color: var(--bg-dark); color: var(--text-main); font-family: 'Montserrat', sans-serif; line-height: 1.5; }
+            * { margin: 0; padding: 0; box-sizing: border-box; border-radius: 0 !important; }
+            body {
+                background-color: var(--bg-dark);
+                color: var(--text-main);
+                font-family: 'VT323', 'Montserrat', monospace;
+                font-size: 1.15rem;
+                line-height: 1.45;
+                image-rendering: pixelated;
+            }
+            img { image-rendering: pixelated; }
+
+            .material-icons-round { color: var(--accent-red); }
+
+            .win95-titlebar {
+                background: linear-gradient(90deg, #4a0b0b 0%, #1c2026 100%);
+                color: var(--accent-red-bright);
+                font-family: 'Silkscreen', monospace;
+                font-size: 0.72rem;
+                padding: 4px 8px;
+                margin-bottom: 12px;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                border: 1px solid var(--win95-hi);
+                letter-spacing: 0.5px;
+            }
             
             input, select, textarea {
-                background-color: #111116 !important;
-                border: 1px solid #2D2D40 !important;
+                background-color: var(--win95-recessed) !important;
+                border-top: 2px solid var(--win95-lo) !important;
+                border-left: 2px solid var(--win95-lo) !important;
+                border-right: 2px solid var(--win95-hi) !important;
+                border-bottom: 2px solid var(--win95-hi) !important;
                 color: #fff !important;
-                padding: 12px !important;
-                font-size: 0.95rem !important;
-                border-radius: 4px !important;
-                font-family: 'Montserrat', sans-serif !important;
+                padding: 10px 12px !important;
+                font-size: 1.15rem !important;
+                font-family: 'VT323', 'Montserrat', monospace !important;
                 outline: none !important;
-                transition: border-color 0.2s !important;
             }
             input:focus, select:focus, textarea:focus {
-                border-color: var(--poster-yellow) !important;
+                border-color: var(--accent-red) !important;
             }
             input::placeholder, textarea::placeholder {
-                color: #555;
+                color: #6b7280;
             }
             select {
                 appearance: none;
-                background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23FFD000%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
+                background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22292.4%22%20height%3D%22292.4%22%3E%3Cpath%20fill%3D%22%23FF2A2A%22%20d%3D%22M287%2069.4a17.6%2017.6%200%200%200-13-5.4H18.4c-5%200-9.3%201.8-12.9%205.4A17.6%2017.6%200%200%200%200%2082.2c0%205%201.8%209.3%205.4%2012.9l128%20127.9c3.6%203.6%207.8%205.4%2012.8%205.4s9.2-1.8%2012.8-5.4L287%2095c3.5-3.5%205.4-7.8%205.4-12.8%200-5-1.9-9.2-5.5-12.8z%22%2F%3E%3C%2Fsvg%3E");
                 background-repeat: no-repeat;
                 background-position: right 12px center;
                 background-size: 10px;
@@ -845,191 +877,542 @@
             }
 
             #auth-container { position: fixed; top: 0; left: 0; width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; background: var(--bg-dark); z-index: 1000; padding: 20px; }
-            .auth-box { background: #181822; border: 2px solid var(--poster-yellow); padding: 40px; width: 100%; max-width: 420px; border-radius: 8px; }
-            .auth-box h1 { font-family: 'Russo One', sans-serif; font-size: 2.2rem; color: var(--poster-yellow); text-align: center; margin-bottom: 10px; text-shadow: 2px 2px 0px #000; }
-            .auth-box .subtitle { text-align: center; color: var(--text-muted); margin-bottom: 25px; font-size: 0.9rem; }
-            .auth-box input { width: 100%; padding: 12px 16px; margin-bottom: 15px; }
-            .auth-btn { width: 100%; padding: 14px; background: var(--poster-yellow); color: #000; border: none; font-family: 'Russo One', sans-serif; font-size: 1rem; cursor: pointer; text-transform: uppercase; border-radius: 4px; }
-            .auth-btn:hover { background: #ffe033; }
-            .auth-error { color: #FF1744; text-align: center; margin-top: 10px; font-size: 0.9rem; }
+            .auth-box {
+                background: var(--win95-dark);
+                border-top: 2px solid var(--win95-hi);
+                border-left: 2px solid var(--win95-hi);
+                border-right: 2px solid var(--win95-lo);
+                border-bottom: 2px solid var(--win95-lo);
+                box-shadow: 4px 4px 0 #000;
+                padding: 28px;
+                width: 100%;
+                max-width: 420px;
+            }
+            .auth-box h1 { font-family: 'Silkscreen', monospace; font-size: 1.6rem; color: var(--accent-red); text-align: center; margin-bottom: 8px; text-shadow: 2px 2px 0px #000; }
+            .auth-box .subtitle { text-align: center; color: var(--text-muted); margin-bottom: 20px; font-size: 1.1rem; }
+            .auth-box input { width: 100%; margin-bottom: 14px; }
+            .auth-btn {
+                width: 100%;
+                padding: 12px;
+                background: var(--accent-red);
+                color: #fff;
+                border-top: 2px solid #ff8585;
+                border-left: 2px solid #ff8585;
+                border-right: 2px solid var(--accent-red-dark);
+                border-bottom: 2px solid var(--accent-red-dark);
+                font-family: 'Silkscreen', monospace;
+                font-size: 0.85rem;
+                cursor: pointer;
+                text-transform: uppercase;
+            }
+            .auth-btn:hover { background: var(--accent-red-bright); }
+            .auth-btn:active {
+                border-top: 2px solid var(--accent-red-dark);
+                border-left: 2px solid var(--accent-red-dark);
+                border-right: 2px solid #ff8585;
+                border-bottom: 2px solid #ff8585;
+            }
+            .auth-error { color: var(--accent-red-bright); text-align: center; margin-top: 12px; font-size: 1.05rem; }
 
             #admin-content { display: none; }
-            header.orbit-header { position: fixed; top: 0; left: 0; width: 100%; height: 64px; background: rgba(13, 13, 17, 0.95); backdrop-filter: blur(8px); border-bottom: 3px solid var(--poster-yellow); display: flex; align-items: center; justify-content: space-between; padding: 0 20px; z-index: 1000; }
-            .brand-logo .brand-title { font-family: 'Russo One', sans-serif; font-size: 1.5rem; color: var(--poster-yellow); letter-spacing: 2px; text-transform: uppercase; text-shadow: 2px 2px 0px #000; }
-            .admin-header-right { display: flex; align-items: center; gap: 15px; }
-            .user-info { color: var(--text-muted); font-size: 0.85rem; display: flex; align-items: center; gap: 6px; }
+            header.orbit-header {
+                position: fixed;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 62px;
+                background: var(--win95-dark);
+                border-bottom: 2px solid var(--win95-lo);
+                box-shadow: inset 0 2px 0 var(--win95-hi), 0 3px 0 #000;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding: 0 16px;
+                z-index: 1000;
+                gap: 10px;
+            }
+            .brand-logo .brand-title { font-family: 'Silkscreen', monospace; font-size: 0.9rem; color: var(--accent-red); letter-spacing: 0.5px; text-transform: uppercase; text-shadow: 2px 2px 0px #000; }
+            .admin-header-right { display: flex; align-items: center; gap: 12px; }
+            .user-info { color: var(--text-muted); font-size: 1rem; display: flex; align-items: center; gap: 6px; background: var(--win95-recessed); padding: 4px 10px; border: 1px solid var(--win95-hi); }
             .user-info .material-icons-round { color: #00E676; font-size: 18px; }
             .user-info span { color: #ffffff; font-weight: bold; }
-            .logout-btn { background: var(--poster-red); color: #fff; border: 2px solid var(--poster-yellow); padding: 5px 14px; cursor: pointer; font-family: 'Russo One', sans-serif; font-size: 0.8rem; border-radius: 4px; text-transform: uppercase; }
-            .logout-btn:hover { background: #b01515; }
+            .logout-btn {
+                background: var(--accent-red-dark);
+                color: #fff;
+                border-top: 2px solid var(--accent-red-bright);
+                border-left: 2px solid var(--accent-red-bright);
+                border-right: 2px solid var(--win95-lo);
+                border-bottom: 2px solid var(--win95-lo);
+                padding: 6px 12px;
+                cursor: pointer;
+                font-family: 'Silkscreen', monospace;
+                font-size: 0.72rem;
+                text-transform: uppercase;
+            }
+            .logout-btn:hover { background: var(--accent-red); }
 
-            .main-content-wrapper { position: relative; width: 100%; margin-top: 64px; background-color: var(--bg-dark); padding: 40px 20px; }
-            .container { max-width: 1100px; margin: 0 auto; }
+            .main-content-wrapper { position: relative; width: 100%; margin-top: 62px; background-color: var(--bg-dark); padding: 32px 18px 60px 18px; }
+            .container { max-width: 1140px; margin: 0 auto; }
             section { margin-bottom: 50px; scroll-margin-top: 80px; }
 
-            .section-title { font-family: 'Russo One', sans-serif; font-size: 1.8rem; color: var(--poster-yellow); text-transform: uppercase; letter-spacing: 1px; text-shadow: 2px 2px 0px #000; background: var(--poster-black); padding: 6px 16px; border: 2px solid var(--poster-yellow); display: inline-block; margin-bottom: 25px; }
+            .section-title {
+                font-family: 'Silkscreen', monospace;
+                font-size: 1.35rem;
+                color: var(--accent-red);
+                text-transform: uppercase;
+                letter-spacing: 1px;
+                text-shadow: 2px 2px 0px #000;
+                background: var(--win95-dark);
+                padding: 8px 16px;
+                border-top: 2px solid var(--win95-hi);
+                border-left: 2px solid var(--win95-hi);
+                border-right: 2px solid var(--win95-lo);
+                border-bottom: 2px solid var(--win95-lo);
+                box-shadow: 3px 3px 0 #000;
+                display: inline-block;
+                margin-bottom: 22px;
+            }
 
             .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; align-items: start; }
-            .card { background: var(--surface-card); border: 2px solid #2D2D40; border-top: 4px solid var(--poster-yellow); border-radius: 8px; padding: 20px; display: flex; flex-direction: column; justify-content: space-between; }
+            .card {
+                background: var(--win95-dark);
+                border-top: 2px solid var(--win95-hi);
+                border-left: 2px solid var(--win95-hi);
+                border-right: 2px solid var(--win95-lo);
+                border-bottom: 2px solid var(--win95-lo);
+                box-shadow: 3px 3px 0 #000;
+                padding: 16px;
+                display: flex;
+                flex-direction: column;
+                justify-content: space-between;
+            }
             .card-body-content { flex-grow: 1; display: flex; flex-direction: column; }
-            .card h3 { font-family: 'Russo One', sans-serif; font-size: 1.2rem; text-transform: uppercase; margin-bottom: 10px; color: var(--poster-yellow); word-break: break-word; }
-            .card p { color: #E2E2EC; font-size: 0.95rem; white-space: pre-wrap; line-height: 1.5; }
-            .card-author { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
+            .card h3 { font-family: 'Silkscreen', monospace; font-size: 0.95rem; text-transform: uppercase; margin-bottom: 10px; color: var(--accent-red); word-break: break-word; line-height: 1.35; }
+            .card p { color: #E2E2EC; font-size: 1.15rem; white-space: pre-wrap; line-height: 1.45; }
+            .card-author { font-size: 1.05rem; color: var(--text-muted); margin-bottom: 10px; display: flex; align-items: center; gap: 6px; }
             .card-author.empty { height: 0; margin: 0; overflow: hidden; }
-            .card-author::before { content: 'person'; font-family: 'Material Icons Round'; font-size: 16px; color: var(--poster-yellow); }
+            .card-author::before { content: 'person'; font-family: 'Material Icons Round'; font-size: 16px; color: var(--accent-red); }
 
-            /* Скролл-контейнер, как на сайте */
             .scroll-content {
-                max-height: 400px;
+                max-height: 380px;
                 overflow-y: auto;
                 flex-grow: 1;
-                padding-right: 6px;
-                margin-bottom: 15px;
+                padding: 10px;
+                margin-bottom: 14px;
+                background: var(--win95-recessed);
+                border-top: 2px solid var(--win95-lo);
+                border-left: 2px solid var(--win95-lo);
+                border-right: 2px solid var(--win95-hi);
+                border-bottom: 2px solid var(--win95-hi);
             }
-            .scroll-content::-webkit-scrollbar { width: 8px; }
-            .scroll-content::-webkit-scrollbar-track { background: #111116; border-radius: 4px; }
-            .scroll-content::-webkit-scrollbar-thumb { background: var(--poster-yellow); border-radius: 4px; }
+            .scroll-content::-webkit-scrollbar { width: 12px; background: var(--win95-dark); }
+            .scroll-content::-webkit-scrollbar-thumb {
+                background: var(--win95-surface);
+                border-top: 2px solid var(--win95-hi);
+                border-left: 2px solid var(--win95-hi);
+                border-right: 2px solid var(--win95-lo);
+                border-bottom: 2px solid var(--win95-lo);
+            }
 
-            .admin-views-badge { display: flex; align-items: center; gap: 6px; color: var(--text-muted); font-size: 0.8rem; margin-top: 12px; font-weight: bold; align-self: flex-start; background: #111116; padding: 4px 8px; border: 1px solid #2D2D40; border-radius: 4px; }
-            .admin-views-badge .material-icons-round { font-size: 16px; color: var(--poster-yellow); }
+            .admin-views-badge {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                color: var(--text-muted);
+                font-size: 1rem;
+                margin-top: 8px;
+                font-weight: bold;
+                align-self: flex-start;
+                background: var(--win95-recessed);
+                padding: 4px 10px;
+                border: 1px solid var(--win95-hi);
+            }
+            .admin-views-badge .material-icons-round { font-size: 16px; color: var(--accent-red); }
 
-            .loaded-media { width: 100%; max-height: 220px; object-fit: contain; background-color: #000; border: 1px solid #2D2D40; border-radius: 4px; margin-bottom: 12px; }
+            .loaded-media { width: 100%; max-height: 220px; object-fit: contain; background-color: #000; border: 2px solid var(--win95-hi); margin-bottom: 12px; }
             .audio-player-custom { width: 100%; margin-bottom: 12px; }
 
-            .btn { display: inline-block; padding: 8px 16px; background-color: var(--poster-yellow); color: #000; text-decoration: none; font-family: 'Russo One', sans-serif; font-size: 0.8rem; border-radius: 4px; border: none; cursor: pointer; }
-            .btn:hover { background-color: #ffe033; }
+            .btn {
+                display: inline-block;
+                padding: 8px 16px;
+                background-color: var(--accent-red);
+                color: #fff;
+                text-decoration: none;
+                font-family: 'Silkscreen', monospace;
+                font-size: 0.72rem;
+                border-top: 2px solid #ff8585;
+                border-left: 2px solid #ff8585;
+                border-right: 2px solid var(--accent-red-dark);
+                border-bottom: 2px solid var(--accent-red-dark);
+                cursor: pointer;
+            }
+            .btn:hover { background-color: var(--accent-red-bright); }
 
-            .about-edit-box { background: var(--surface-card); border: 2px solid var(--poster-yellow); border-radius: 8px; padding: 25px; margin-bottom: 30px; }
-            .about-edit-box textarea { width: 100%; min-height: 120px; resize: vertical; margin-bottom: 15px; }
+            .about-edit-box {
+                background: var(--win95-dark);
+                border-top: 2px solid var(--win95-hi);
+                border-left: 2px solid var(--win95-hi);
+                border-right: 2px solid var(--win95-lo);
+                border-bottom: 2px solid var(--win95-lo);
+                box-shadow: 3px 3px 0 #000;
+                padding: 22px;
+                margin-bottom: 30px;
+            }
+            .about-edit-box textarea { width: 100%; min-height: 140px; resize: vertical; margin-bottom: 15px; }
 
-            .admin-actions { display: flex; gap: 8px; margin-top: 15px; border-top: 1px solid #2D2D40; padding-top: 12px; width: 100%; flex-wrap: wrap; }
-            .action-btn { flex: 1; padding: 10px; font-family: 'Russo One', sans-serif; font-size: 0.8rem; cursor: pointer; border-radius: 4px; border: none; transition: opacity 0.2s; min-width: 80px; }
-            .edit-btn { background-color: #2A2A38; color: #ffffff; border: 1px solid #3E3E52; }
-            .edit-btn:hover { background-color: #353547; color: var(--poster-yellow); }
-            .delete-btn { background-color: #2A1212; color: #ff5555; border: 1px solid #5A1A1A; }
-            .delete-btn:hover { background-color: var(--poster-red); color: #fff; }
-            .likes-btn { background-color: #1A2A1A; color: #00E676; border: 1px solid #2A4A2A; }
+            .admin-actions { display: flex; gap: 8px; margin-top: 14px; border-top: 2px solid var(--win95-lo); box-shadow: inset 0 1px 0 var(--win95-hi); padding-top: 12px; width: 100%; flex-wrap: wrap; }
+            .action-btn {
+                flex: 1;
+                padding: 8px 10px;
+                font-family: 'Silkscreen', monospace;
+                font-size: 0.7rem;
+                cursor: pointer;
+                border-top: 2px solid var(--win95-hi);
+                border-left: 2px solid var(--win95-hi);
+                border-right: 2px solid var(--win95-lo);
+                border-bottom: 2px solid var(--win95-lo);
+                min-width: 80px;
+                text-transform: uppercase;
+            }
+            .action-btn:active {
+                border-top: 2px solid var(--win95-lo);
+                border-left: 2px solid var(--win95-lo);
+                border-right: 2px solid var(--win95-hi);
+                border-bottom: 2px solid var(--win95-hi);
+            }
+            .edit-btn { background-color: var(--win95-surface); color: #ffffff; }
+            .edit-btn:hover { color: var(--accent-red-bright); }
+            .delete-btn { background-color: #2b1114; color: #ff6b6b; }
+            .delete-btn:hover { background-color: var(--accent-red); color: #fff; }
+            .likes-btn { background-color: #14261d; color: #00E676; }
             .likes-btn:hover { background-color: #00E676; color: #000; }
 
-            .save-btn { background-color: var(--poster-yellow); color: #000000; font-family: 'Russo One', sans-serif; padding: 12px 24px; border: none; cursor: pointer; border-radius: 4px; text-transform: uppercase; }
-            .save-btn:hover { background-color: #ffe033; }
+            .save-btn {
+                background-color: var(--accent-red);
+                color: #ffffff;
+                font-family: 'Silkscreen', monospace;
+                font-size: 0.75rem;
+                padding: 11px 22px;
+                border-top: 2px solid #ff8585;
+                border-left: 2px solid #ff8585;
+                border-right: 2px solid var(--accent-red-dark);
+                border-bottom: 2px solid var(--accent-red-dark);
+                cursor: pointer;
+                text-transform: uppercase;
+            }
+            .save-btn:hover { background-color: var(--accent-red-bright); }
 
-            .quote-preview { font-size: 1rem; color: #E2E2EC; margin-bottom: 12px; line-height: 1.5; }
+            .quote-preview { font-size: 1.2rem; color: #E2E2EC; margin-bottom: 12px; line-height: 1.45; }
 
-            .form-box { background: var(--surface-card); border: 2px solid var(--poster-yellow); border-radius: 8px; padding: 25px; margin-bottom: 30px; }
+            .form-box {
+                background: var(--win95-dark);
+                border-top: 2px solid var(--win95-hi);
+                border-left: 2px solid var(--win95-hi);
+                border-right: 2px solid var(--win95-lo);
+                border-bottom: 2px solid var(--win95-lo);
+                box-shadow: 3px 3px 0 #000;
+                padding: 22px;
+                margin-bottom: 28px;
+            }
             .form-group { margin-bottom: 18px; }
-            .form-group label { display: block; font-size: 0.8rem; color: var(--poster-yellow); text-transform: uppercase; margin-bottom: 6px; font-family: 'Russo One', sans-serif; }
+            .form-group label { display: block; font-size: 0.75rem; color: var(--accent-red-bright); text-transform: uppercase; margin-bottom: 6px; font-family: 'Silkscreen', monospace; }
 
-            .author-hint { background: #1A1A24; border-left: 4px solid var(--poster-yellow); padding: 10px 14px; border-radius: 4px; margin-bottom: 12px; font-size: 0.85rem; color: var(--text-muted); }
-            .author-hint b { color: var(--poster-yellow); }
+            .author-hint {
+                background: var(--win95-recessed);
+                border-left: 4px solid var(--accent-red);
+                border-top: 1px solid var(--win95-hi);
+                border-right: 1px solid var(--win95-hi);
+                border-bottom: 1px solid var(--win95-hi);
+                padding: 10px 14px;
+                margin-bottom: 10px;
+                font-size: 1.05rem;
+                color: var(--text-muted);
+            }
+            .author-hint b { color: var(--accent-red-bright); }
 
-            .upload-trigger-btn { display: inline-flex; align-items: center; gap: 8px; background: #181822; border: 1px solid #2D2D40; color: #e0e0e0; padding: 10px 18px; cursor: pointer; font-weight: 600; font-size: 0.85rem; border-radius: 4px; font-family: 'Montserrat', sans-serif; }
-            .upload-trigger-btn:hover { border-color: var(--poster-yellow); color: var(--poster-yellow); }
-            .upload-trigger-btn .material-icons-round { font-size: 18px; color: var(--poster-yellow); }
+            .upload-trigger-btn {
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+                background: var(--win95-surface);
+                border-top: 2px solid var(--win95-hi);
+                border-left: 2px solid var(--win95-hi);
+                border-right: 2px solid var(--win95-lo);
+                border-bottom: 2px solid var(--win95-lo);
+                color: #fff;
+                padding: 9px 16px;
+                cursor: pointer;
+                font-weight: 600;
+                font-size: 0.72rem;
+                font-family: 'Silkscreen', monospace;
+            }
+            .upload-trigger-btn:hover { color: var(--accent-red-bright); }
+            .upload-trigger-btn .material-icons-round { font-size: 18px; color: var(--accent-red); }
 
-            .status-text { margin-top: 8px; font-size: 0.8rem; color: var(--text-muted); font-style: italic; }
+            .status-text { margin-top: 8px; font-size: 1.05rem; color: var(--text-muted); font-style: italic; }
 
             .img-codes-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 6px 0; }
-            .img-code-badge { background: #111116; border: 1px solid #2D2D40; color: var(--poster-yellow); font-family: 'Courier New', monospace; padding: 4px 10px; cursor: pointer; border-radius: 4px; font-size: 0.8rem; font-weight: bold; }
-            .img-code-badge:hover { background: #20202D; border-color: var(--poster-yellow); }
+            .img-code-badge {
+                background: var(--win95-recessed);
+                border-top: 2px solid var(--win95-hi);
+                border-left: 2px solid var(--win95-hi);
+                border-right: 2px solid var(--win95-lo);
+                border-bottom: 2px solid var(--win95-lo);
+                color: var(--accent-red-bright);
+                font-family: 'Silkscreen', monospace;
+                padding: 4px 10px;
+                cursor: pointer;
+                font-size: 0.7rem;
+            }
+            .img-code-badge:hover { background: var(--win95-surface); color: #fff; }
             .img-code-badge.copied { border-color: #00E676; color: #00E676; background: #081a0e; }
 
             .preview-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(65px, 1fr)); gap: 8px; margin-top: 8px; }
-            .preview-item { position: relative; width: 65px; height: 65px; border: 1px solid #2D2D40; overflow: hidden; border-radius: 4px; }
+            .preview-item { position: relative; width: 65px; height: 65px; border: 2px solid var(--win95-hi); overflow: hidden; }
             .preview-item img { width: 100%; height: 100%; object-fit: cover; }
-            .preview-badge { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.6); color: #fff; font-family: 'Russo One', sans-serif; font-size: 1rem; display: flex; justify-content: center; align-items: center; }
+            .preview-badge { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.65); color: #fff; font-family: 'Silkscreen', monospace; font-size: 0.9rem; display: flex; justify-content: center; align-items: center; }
 
-            .editor-wrapper { background: #111116; border: 1px solid #2D2D40; border-radius: 4px; }
-            .editor-toolbar { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 8px; border-bottom: 1px solid #2D2D40; background: #181822; }
-            .editor-toolbar .tool-btn { background: transparent; border: 1px solid #2D2D40; color: #ccc; padding: 3px 8px; border-radius: 3px; cursor: pointer; font-size: 0.75rem; font-weight: bold; }
-            .editor-toolbar .tool-btn:hover { background: var(--poster-yellow); color: #000; border-color: var(--poster-yellow); }
-            .separator { width: 1px; background: #2D2D40; margin: 0 4px; }
-            .editor-textarea { width: 100%; min-height: 130px; background: #111116; border: none; color: #e8e8e8; padding: 12px 14px; font-size: 0.95rem; line-height: 1.5; resize: vertical; outline: none; border-radius: 0 0 4px 4px; }
-            .editor-footer { padding: 6px 10px; border-top: 1px solid #2D2D40; display: flex; justify-content: flex-end; font-size: 0.7rem; color: #666; background: #181822; }
+            .editor-wrapper {
+                background: var(--win95-recessed);
+                border-top: 2px solid var(--win95-lo);
+                border-left: 2px solid var(--win95-lo);
+                border-right: 2px solid var(--win95-hi);
+                border-bottom: 2px solid var(--win95-hi);
+            }
+            .editor-toolbar { display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 8px; border-bottom: 2px solid var(--win95-hi); background: var(--win95-dark); }
+            .editor-toolbar .tool-btn {
+                background: var(--win95-surface);
+                border-top: 1px solid var(--win95-hi);
+                border-left: 1px solid var(--win95-hi);
+                border-right: 1px solid var(--win95-lo);
+                border-bottom: 1px solid var(--win95-lo);
+                color: #e5e7eb;
+                padding: 4px 9px;
+                cursor: pointer;
+                font-family: 'Silkscreen', monospace;
+                font-size: 0.68rem;
+            }
+            .editor-toolbar .tool-btn:hover { background: var(--accent-red); color: #fff; }
+            .separator { width: 2px; background: var(--win95-hi); margin: 0 4px; }
+            .editor-textarea {
+                width: 100%;
+                min-height: 140px;
+                background: var(--win95-recessed) !important;
+                border: none !important;
+                color: #e8e8e8 !important;
+                padding: 12px 14px !important;
+                font-size: 1.15rem !important;
+                line-height: 1.5;
+                resize: vertical;
+                outline: none;
+            }
+            .editor-footer { padding: 6px 10px; border-top: 2px solid var(--win95-hi); display: flex; justify-content: flex-end; font-size: 1rem; color: var(--text-muted); background: var(--win95-dark); }
 
-            .color-picker-row { display: flex; gap: 6px; padding: 4px 8px; flex-wrap: wrap; background: #181822; border-bottom: 1px solid #2D2D40; }
-            .color-swatch { width: 22px; height: 22px; border-radius: 3px; cursor: pointer; border: 1px solid #2D2D40; }
-            .color-swatch:hover { border-color: var(--poster-yellow); }
+            .color-picker-row { display: flex; gap: 6px; padding: 6px 8px; flex-wrap: wrap; background: var(--win95-dark); border-bottom: 2px solid var(--win95-hi); align-items: center; }
+            .color-swatch { width: 22px; height: 22px; cursor: pointer; border: 2px solid var(--win95-hi); }
+            .color-swatch:hover { border-color: #fff; }
 
             .attachments-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
-            .attachment-item { display: flex; align-items: center; gap: 8px; background: #111116; border: 1px solid #2D2D40; padding: 8px 12px; border-radius: 4px; font-size: 0.85rem; color: #e0e0e0; }
-            .attachment-item .material-icons-round { font-size: 18px; color: var(--poster-yellow); }
+            .attachment-item {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                background: var(--win95-recessed);
+                border: 1px solid var(--win95-hi);
+                padding: 8px 12px;
+                font-size: 1.05rem;
+                color: #e0e0e0;
+            }
+            .attachment-item .material-icons-round { font-size: 18px; color: var(--accent-red); }
             .attachment-item span { flex-grow: 1; word-break: break-all; }
-            .remove-attachment-btn { background: none; border: none; color: #FF1744; cursor: pointer; display: flex; align-items: center; }
-            .attachment-link { display: inline-flex; align-items: center; gap: 6px; background: #181822; border: 1px solid #2D2D40; padding: 6px 12px; border-radius: 4px; color: var(--poster-yellow); text-decoration: none; font-size: 0.85rem; margin-top: 6px; }
-            .attachment-link:hover { border-color: var(--poster-yellow); background: #20202D; }
+            .remove-attachment-btn { background: none; border: none; color: var(--accent-red-bright); cursor: pointer; display: flex; align-items: center; }
+            .attachment-link {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                background: var(--win95-surface);
+                border: 1px solid var(--win95-hi);
+                padding: 6px 12px;
+                color: var(--accent-red-bright);
+                text-decoration: none;
+                font-size: 1.05rem;
+                margin-top: 6px;
+            }
+            .attachment-link:hover { background: var(--accent-red); color: #fff; }
 
             .media-title-center { text-align: center; }
-            .media-text-bottom { margin-top: 8px; color: var(--text-muted); font-size: 0.85rem; }
+            .media-text-bottom { margin-top: 8px; color: var(--text-muted); font-size: 1.05rem; }
 
-            .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 2000; display: none; justify-content: center; align-items: center; padding: 20px; backdrop-filter: blur(4px); }
-            .modal-box { background-color: #181822; border: 2px solid var(--poster-yellow); width: 100%; max-width: 500px; padding: 25px; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,0.8); max-height: 90vh; overflow-y: auto; }
-            .modal-box h2 { font-family: 'Russo One', sans-serif; color: var(--poster-yellow); text-transform: uppercase; margin-bottom: 15px; font-size: 1.2rem; }
+            .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.82); z-index: 2000; display: none; justify-content: center; align-items: center; padding: 20px; }
+            .modal-box {
+                background-color: var(--win95-dark);
+                border-top: 2px solid var(--win95-hi);
+                border-left: 2px solid var(--win95-hi);
+                border-right: 2px solid var(--win95-lo);
+                border-bottom: 2px solid var(--win95-lo);
+                box-shadow: 4px 4px 0 #000;
+                width: 100%;
+                max-width: 520px;
+                padding: 22px;
+                max-height: 90vh;
+                overflow-y: auto;
+            }
+            .modal-box h2 {
+                font-family: 'Silkscreen', monospace;
+                color: var(--accent-red-bright);
+                text-transform: uppercase;
+                margin-bottom: 16px;
+                font-size: 0.92rem;
+                background: linear-gradient(90deg, #4a0b0b 0%, #1c2026 100%);
+                padding: 6px 10px;
+                border: 1px solid var(--win95-hi);
+            }
             .modal-box input, .modal-box textarea { width: 100%; margin-bottom: 12px; }
-            .modal-buttons { display: flex; gap: 10px; margin-top: 15px; }
-            .modal-btn { flex: 1; padding: 10px; font-family: 'Russo One', sans-serif; font-size: 0.8rem; cursor: pointer; border: none; border-radius: 4px; text-transform: uppercase; }
-            .modal-btn.save-btn { background-color: var(--poster-yellow); color: #000000; }
-            .modal-btn.save-btn:hover { background-color: #ffe033; }
-            .modal-btn.cancel-btn { background-color: #2A2A38; color: #fff; }
-            .modal-btn.cancel-btn:hover { background-color: #353547; }
+            .modal-buttons { display: flex; gap: 10px; margin-top: 16px; }
+            .modal-btn {
+                flex: 1;
+                padding: 10px;
+                font-family: 'Silkscreen', monospace;
+                font-size: 0.72rem;
+                cursor: pointer;
+                border-top: 2px solid var(--win95-hi);
+                border-left: 2px solid var(--win95-hi);
+                border-right: 2px solid var(--win95-lo);
+                border-bottom: 2px solid var(--win95-lo);
+                text-transform: uppercase;
+            }
+            .modal-btn.save-btn {
+                background-color: var(--accent-red);
+                color: #ffffff;
+                border-top-color: #ff8585;
+                border-left-color: #ff8585;
+                border-right-color: var(--accent-red-dark);
+                border-bottom-color: var(--accent-red-dark);
+            }
+            .modal-btn.save-btn:hover { background-color: var(--accent-red-bright); }
+            .modal-btn.cancel-btn { background-color: var(--win95-surface); color: #fff; }
+            .modal-btn.cancel-btn:hover { color: var(--accent-red-bright); }
 
-            .submit-btn { width: 100%; background-color: var(--poster-yellow); color: #000000; border: none; padding: 14px; font-family: 'Russo One', sans-serif; font-size: 1rem; text-transform: uppercase; cursor: pointer; margin-top: 10px; border-radius: 4px; }
-            .submit-btn:hover { background-color: #ffe033; }
-            .preview-btn { width: 100%; background-color: #2A2A38; color: #ffffff; border: 1px solid #3E3E52; padding: 14px; font-family: 'Russo One', sans-serif; font-size: 1rem; text-transform: uppercase; cursor: pointer; margin-top: 10px; border-radius: 4px; }
-            .preview-btn:hover { background-color: #353547; color: var(--poster-yellow); border-color: var(--poster-yellow); }
+            .submit-btn {
+                width: 100%;
+                background-color: var(--accent-red);
+                color: #ffffff;
+                border-top: 2px solid #ff8585;
+                border-left: 2px solid #ff8585;
+                border-right: 2px solid var(--accent-red-dark);
+                border-bottom: 2px solid var(--accent-red-dark);
+                padding: 12px;
+                font-family: 'Silkscreen', monospace;
+                font-size: 0.85rem;
+                text-transform: uppercase;
+                cursor: pointer;
+                margin-top: 10px;
+            }
+            .submit-btn:hover { background-color: var(--accent-red-bright); }
+            .preview-btn {
+                width: 100%;
+                background-color: var(--win95-surface);
+                color: #ffffff;
+                border-top: 2px solid var(--win95-hi);
+                border-left: 2px solid var(--win95-hi);
+                border-right: 2px solid var(--win95-lo);
+                border-bottom: 2px solid var(--win95-lo);
+                padding: 12px;
+                font-family: 'Silkscreen', monospace;
+                font-size: 0.85rem;
+                text-transform: uppercase;
+                cursor: pointer;
+                margin-top: 10px;
+            }
+            .preview-btn:hover { color: var(--accent-red-bright); }
 
-            .admin-box { background-color: var(--surface-card); border: 2px solid var(--poster-yellow); border-radius: 8px; width: 100%; max-width: 700px; padding: 30px; margin: 0 auto 40px auto; }
-            .admin-box h1 { font-family: 'Russo One', sans-serif; font-size: 1.6rem; text-transform: uppercase; color: var(--poster-yellow); text-align: center; margin-bottom: 25px; text-shadow: 2px 2px 0px #000; }
+            .admin-box {
+                background-color: var(--win95-dark);
+                border-top: 2px solid var(--win95-hi);
+                border-left: 2px solid var(--win95-hi);
+                border-right: 2px solid var(--win95-lo);
+                border-bottom: 2px solid var(--win95-lo);
+                box-shadow: 4px 4px 0 #000;
+                width: 100%;
+                max-width: 740px;
+                padding: 24px;
+                margin: 0 auto 40px auto;
+            }
+            .admin-box h1 { font-family: 'Silkscreen', monospace; font-size: 1.25rem; text-transform: uppercase; color: var(--accent-red); text-align: center; margin-bottom: 22px; text-shadow: 2px 2px 0px #000; }
 
-            .top-nav-tabs { display: flex; gap: 10px; margin-bottom: 25px; overflow-x: auto; padding-bottom: 5px; }
-            .nav-tab-btn { background: #181822; border: 1px solid #2D2D40; color: var(--text-muted); padding: 10px 20px; border-radius: 6px; font-family: 'Russo One', sans-serif; font-size: 0.9rem; cursor: pointer; white-space: nowrap; transition: all 0.2s; text-transform: uppercase; }
-            .nav-tab-btn:hover { border-color: var(--poster-yellow); color: var(--poster-yellow); }
-            .nav-tab-btn.active { background: var(--poster-yellow); color: var(--poster-black); border-color: var(--poster-yellow); font-weight: bold; }
+            .top-nav-tabs {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 6px;
+                margin-bottom: 24px;
+                padding: 8px;
+                background: var(--win95-dark);
+                border-top: 2px solid var(--win95-hi);
+                border-left: 2px solid var(--win95-hi);
+                border-right: 2px solid var(--win95-lo);
+                border-bottom: 2px solid var(--win95-lo);
+                box-shadow: 3px 3px 0 #000;
+            }
+            .nav-tab-btn {
+                background: var(--win95-surface);
+                border-top: 2px solid var(--win95-hi);
+                border-left: 2px solid var(--win95-hi);
+                border-right: 2px solid var(--win95-lo);
+                border-bottom: 2px solid var(--win95-lo);
+                color: var(--text-main);
+                padding: 8px 14px;
+                font-family: 'Silkscreen', monospace;
+                font-size: 0.72rem;
+                cursor: pointer;
+                white-space: nowrap;
+                text-transform: uppercase;
+            }
+            .nav-tab-btn:hover { color: var(--accent-red-bright); }
+            .nav-tab-btn.active {
+                background: var(--accent-red);
+                color: #fff;
+                border-top: 2px solid #ff8585;
+                border-left: 2px solid #ff8585;
+                border-right: 2px solid var(--accent-red-dark);
+                border-bottom: 2px solid var(--accent-red-dark);
+            }
             .main-section { display: none; }
 
             .preview-card-wrapper .card {
                 max-width: 100%;
-                background: var(--surface-card);
-                border: 2px solid #2D2D40;
-                border-top: 4px solid var(--poster-yellow);
-                border-radius: 8px;
-                padding: 22px;
+                background: var(--win95-dark);
+                border-top: 2px solid var(--win95-hi);
+                border-left: 2px solid var(--win95-hi);
+                border-right: 2px solid var(--win95-lo);
+                border-bottom: 2px solid var(--win95-lo);
+                padding: 18px;
                 display: flex;
                 flex-direction: column;
             }
-            .preview-card-wrapper .card h3 {
-                font-family: 'Russo One', sans-serif;
-                font-size: 1.25rem;
-                text-transform: uppercase;
-                margin-bottom: 8px;
-                color: var(--poster-yellow);
-                word-break: break-word;
-            }
-            .preview-card-wrapper .card-author {
-                font-family: 'Montserrat', sans-serif;
-                font-size: 0.85rem;
-                color: #A4A4B5;
-                margin-bottom: 12px;
-                display: flex;
-                align-items: center;
-                gap: 6px;
-            }
+            .preview-card-wrapper .card h3 { font-family: 'Silkscreen', monospace; font-size: 0.98rem; text-transform: uppercase; margin-bottom: 8px; color: var(--accent-red); word-break: break-word; }
+            .preview-card-wrapper .card-author { font-size: 1.05rem; color: #A4A4B5; margin-bottom: 12px; display: flex; align-items: center; gap: 6px; }
             .preview-card-wrapper .card-author.empty { height: 0; margin: 0; overflow: hidden; }
-            .preview-card-wrapper .card-author::before { content: 'person'; font-family: 'Material Icons Round'; font-size: 16px; color: var(--poster-yellow); }
-            .preview-card-wrapper .scroll-content { max-height: 400px; overflow-y: auto; flex-grow: 1; padding-right: 6px; margin-bottom: 15px; }
-            .preview-card-wrapper .word-text { font-size: 1.05rem; color: #E2E2EC; white-space: pre-wrap; line-height: 1.6; }
-            .preview-card-wrapper .inline-post-img { width: 100%; max-height: 280px; object-fit: contain; background: #000; border: 1px solid #2D2D40; border-radius: 6px; margin: 10px 0; }
-            .preview-card-wrapper .post-inline-link { color: var(--poster-yellow); text-decoration: underline; text-underline-offset: 3px; font-weight: bold; }
-            .preview-card-wrapper .post-inline-link:hover { color: #fff; background: rgba(255,208,0,0.15); }
-            .preview-card-wrapper .card-footer-bar { display: flex; align-items: center; justify-content: flex-end; border-top: 1px solid #2D2D40; padding-top: 14px; margin-top: auto; }
-            .preview-card-wrapper .google-plus-rating { display: flex; align-items: center; background: #08080C; border: 1px solid #2D2D40; border-radius: 20px; padding: 3px 6px; gap: 8px; }
-            .preview-card-wrapper .btn-vote { background: transparent; border: none; color: var(--text-muted); width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; }
-            .preview-card-wrapper .rating-score { font-family: 'Russo One', sans-serif; font-size: 1rem; min-width: 28px; text-align: center; }
-            .preview-card-wrapper .rating-score.neutral { color: var(--poster-yellow); }
-            .preview-card-wrapper .btn-vote-plus { color: #00E676; }
-            .preview-card-wrapper .btn-vote-minus { color: #FF1744; }
+            .preview-card-wrapper .card-author::before { content: 'person'; font-family: 'Material Icons Round'; font-size: 16px; color: var(--accent-red); }
+            .preview-card-wrapper .scroll-content { max-height: 360px; overflow-y: auto; flex-grow: 1; padding: 10px; margin-bottom: 14px; }
+            .preview-card-wrapper .word-text { font-size: 1.15rem; color: #E2E2EC; white-space: pre-wrap; line-height: 1.45; }
+            .preview-card-wrapper .inline-post-img { width: 100%; max-height: 280px; object-fit: contain; background: #000; border: 2px solid var(--win95-hi); margin: 10px 0; }
+            .preview-card-wrapper .post-inline-link { color: var(--accent-red-bright); text-decoration: underline; font-weight: bold; }
+            .preview-card-wrapper .card-footer-bar { display: flex; align-items: center; justify-content: flex-end; border-top: 2px solid var(--win95-lo); box-shadow: inset 0 1px 0 var(--win95-hi); padding-top: 12px; margin-top: auto; }
+            .preview-card-wrapper .google-plus-rating { display: flex; align-items: center; background: var(--win95-recessed); border: 1px solid var(--win95-hi); padding: 3px 6px; gap: 8px; }
+            .preview-card-wrapper .btn-vote { background: var(--win95-surface); border: 1px solid var(--win95-hi); color: var(--text-muted); width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+            .preview-card-wrapper .rating-score { font-family: 'Silkscreen', monospace; font-size: 0.78rem; min-width: 24px; text-align: center; }
+            .preview-card-wrapper .rating-score.neutral { color: var(--accent-red-bright); }
+            .preview-card-wrapper .btn-vote-plus .material-icons-round { color: var(--accent-red); }
+            .preview-card-wrapper .btn-vote-minus .material-icons-round { color: #38bdf8; }
             .preview-card-wrapper .attachments-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
-            .preview-card-wrapper .attachment-link { display: inline-flex; align-items: center; gap: 6px; background: #181822; border: 1px solid #2D2D40; padding: 6px 12px; border-radius: 4px; color: var(--poster-yellow); text-decoration: none; font-size: 0.85rem; }
+            .preview-card-wrapper .attachment-link { display: inline-flex; align-items: center; gap: 6px; background: var(--win95-surface); border: 1px solid var(--win95-hi); padding: 6px 12px; color: var(--accent-red-bright); text-decoration: none; font-size: 1.05rem; }
+
+            @media (max-width: 768px) {
+                .brand-logo .brand-title { font-size: 0.72rem; }
+                .user-info span { display: none; }
+                .admin-box { padding: 16px; }
+                .grid { grid-template-columns: 1fr; }
+            }
         `;
 
         const styleSheet = document.createElement("style");
@@ -1042,7 +1425,8 @@
     <!-- АВТОРИЗАЦИЯ -->
     <div id="auth-container">
         <div class="auth-box">
-            <h1>ОРБИТА</h1>
+            <div class="win95-titlebar"><span>ADMIN_AUTH.EXE</span><span>[_][X]</span></div>
+            <h1>МАРКСИСТСКАЯ ИНИЦИАТИВА</h1>
             <div class="subtitle">Вход в панель управления</div>
             <input type="email" id="login-email" placeholder="Email администратора">
             <input type="password" id="login-password" placeholder="Пароль">
@@ -1055,7 +1439,7 @@
     <div id="admin-content">
         <header class="orbit-header">
             <div class="brand-logo">
-                <span class="brand-title">ОРБИТА // АДМИНКА</span>
+                <span class="brand-title">АДМИНКА // АРХИВ</span>
             </div>
             <div class="admin-header-right">
                 <div class="user-info">
@@ -1085,6 +1469,7 @@
                 <!-- СЕКЦИЯ: СОЗДАТЬ -->
                 <section id="section-create" class="main-section" style="display: block;">
                     <div class="admin-box">
+                        <div class="win95-titlebar"><span>NEW_ENTRY.EXE</span><span>[_][X]</span></div>
                         <h1>Создать публикацию</h1>
                         <form id="add-post-form">
                             <div class="form-group">
@@ -1152,16 +1537,16 @@
                                         <button type="button" class="tool-btn" onclick="insertHtmlTag('<span style=\\'font-size:0.8rem;\\'>','</span>')">T<sup>-</sup></button>
                                     </div>
                                     <div class="color-picker-row">
-                                        <span style="color:#A4A4B5; font-size:0.7rem; align-self:center; margin-right:6px;">Цвет:</span>
-                                        <div class="color-swatch" style="background:#FFD000;" onclick="insertColor('#FFD000')"></div>
-                                        <div class="color-swatch" style="background:#FF1744;" onclick="insertColor('#FF1744')"></div>
+                                        <span style="color:#9ca3af; font-size:0.95rem; margin-right:6px;">Цвет:</span>
+                                        <div class="color-swatch" style="background:#FF2A2A;" onclick="insertColor('#FF2A2A')"></div>
+                                        <div class="color-swatch" style="background:#FF8585;" onclick="insertColor('#FF8585')"></div>
                                         <div class="color-swatch" style="background:#00E676;" onclick="insertColor('#00E676')"></div>
                                         <div class="color-swatch" style="background:#29B6F6;" onclick="insertColor('#29B6F6')"></div>
                                         <div class="color-swatch" style="background:#AB47BC;" onclick="insertColor('#AB47BC')"></div>
                                         <div class="color-swatch" style="background:#FFFFFF;" onclick="insertColor('#FFFFFF')"></div>
-                                        <span style="color:#A4A4B5; font-size:0.7rem; align-self:center; margin:0 6px;">Фон:</span>
-                                        <div class="color-swatch" style="background:#FFD000;" onclick="insertBgColor('#FFD000')"></div>
-                                        <div class="color-swatch" style="background:#FF1744;" onclick="insertBgColor('#FF1744')"></div>
+                                        <span style="color:#9ca3af; font-size:0.95rem; margin:0 6px;">Фон:</span>
+                                        <div class="color-swatch" style="background:#FF2A2A;" onclick="insertBgColor('#FF2A2A')"></div>
+                                        <div class="color-swatch" style="background:#7A0C0C;" onclick="insertBgColor('#7A0C0C')"></div>
                                         <div class="color-swatch" style="background:#00E676;" onclick="insertBgColor('#00E676')"></div>
                                         <div class="color-swatch" style="background:#29B6F6;" onclick="insertBgColor('#29B6F6')"></div>
                                     </div>
@@ -1171,7 +1556,7 @@
                                     </div>
                                 </div>
                             </div>
-                            <button type="button" class="preview-btn" onclick="openPreview()">👁 ПРЕДПРОСМОТР</button>
+                            <button type="button" class="preview-btn" onclick="openPreview()">ПРЕДПРОСМОТР</button>
                             <button type="submit" class="submit-btn">ОПУБЛИКОВАТЬ</button>
                         </form>
                     </div>
@@ -1214,7 +1599,7 @@
                 </div>
                 <div class="form-group" style="margin-bottom: 12px;">
                     <label>Автор</label>
-                    <div class="author-hint" style="margin-bottom: 8px; padding: 6px 10px; font-size: 0.8rem;"><b>Важно:</b> Укажите автора здесь, а не в тексте.</div>
+                    <div class="author-hint" style="margin-bottom: 8px; padding: 6px 10px; font-size: 1rem;"><b>Важно:</b> Укажите автора здесь, а не в тексте.</div>
                     <input type="text" id="edit-author" placeholder="Имя автора">
                 </div>
                 <div class="form-group" style="margin-bottom: 12px;">
@@ -1224,20 +1609,20 @@
                 <div class="form-group" style="margin-bottom: 12px;">
                     <label>Обложка / Медиафайл</label>
                     <input type="file" id="edit-hidden-file-input" style="display: none;" onchange="handleEditFileChange(event)">
-                    <button type="button" class="action-btn edit-btn" style="width:100%; padding: 12px;" onclick="triggerEditUpload()">Загрузить и заменить обложку</button>
-                    <div id="edit-upload-status" style="margin-top:6px; font-size:0.85rem; font-style:italic;"></div>
+                    <button type="button" class="action-btn edit-btn" style="width:100%; padding: 10px;" onclick="triggerEditUpload()">Загрузить и заменить обложку</button>
+                    <div id="edit-upload-status" style="margin-top:6px; font-size:1rem; font-style:italic;"></div>
                 </div>
                 <div class="form-group" id="edit-book-file-group" style="margin-bottom: 12px; display: none;">
                     <label>Файл книги</label>
                     <input type="file" id="edit-hidden-file-input-book" style="display: none;" onchange="handleEditBookFileChange(event)">
-                    <button type="button" class="action-btn edit-btn" style="width:100%; padding: 12px;" onclick="triggerEditFileUpload()">Загрузить и заменить файл книги</button>
-                    <div id="edit-file-status" style="margin-top:6px; font-size:0.85rem; font-style:italic;"></div>
+                    <button type="button" class="action-btn edit-btn" style="width:100%; padding: 10px;" onclick="triggerEditFileUpload()">Загрузить и заменить файл книги</button>
+                    <div id="edit-file-status" style="margin-top:6px; font-size:1rem; font-style:italic;"></div>
                 </div>
                 <div class="form-group" style="margin-bottom: 12px;">
                     <label>Дополнительные файлы</label>
                     <input type="file" id="edit-hidden-attachment-input" multiple style="display: none;" onchange="handleEditAttachmentChange(event)">
-                    <button type="button" class="action-btn edit-btn" style="width:100%; padding: 12px;" onclick="triggerEditAttachmentUpload()">Прикрепить файлы</button>
-                    <div id="edit-attachment-status" style="margin-top:6px; font-size:0.85rem; font-style:italic;"></div>
+                    <button type="button" class="action-btn edit-btn" style="width:100%; padding: 10px;" onclick="triggerEditAttachmentUpload()">Прикрепить файлы</button>
+                    <div id="edit-attachment-status" style="margin-top:6px; font-size:1rem; font-style:italic;"></div>
                     <div class="attachments-list" id="edit-attachments-list" style="margin-top:10px;"></div>
                 </div>
                 <div class="modal-buttons">
@@ -1264,10 +1649,10 @@
         <div class="modal-overlay" id="likes-modal">
             <div class="modal-box">
                 <h2 id="likes-modal-title">Управление лайками</h2>
-                <div style="margin-bottom: 15px; background: #111116; padding: 12px; border-radius: 4px; border: 1px solid #2D2D40;">
-                    <div style="display: flex; justify-content: space-between; margin-bottom: 6px;"><span style="color: var(--text-muted);">Текущий рейтинг:</span><span id="likes-current-rating" style="color: var(--poster-yellow); font-weight: bold;">0</span></div>
+                <div style="margin-bottom: 15px; background: var(--win95-recessed); padding: 12px; border: 1px solid var(--win95-hi);">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 6px;"><span style="color: var(--text-muted);">Текущий рейтинг:</span><span id="likes-current-rating" style="color: var(--accent-red-bright); font-weight: bold;">0</span></div>
                     <div style="display: flex; justify-content: space-between; margin-bottom: 6px;"><span style="color: var(--text-muted);">Всего плюсов:</span><span id="likes-total-likes" style="color: #00E676; font-weight: bold;">0</span></div>
-                    <div style="display: flex; justify-content: space-between;"><span style="color: var(--text-muted);">Всего минусов:</span><span id="likes-total-dislikes" style="color: #FF1744; font-weight: bold;">0</span></div>
+                    <div style="display: flex; justify-content: space-between;"><span style="color: var(--text-muted);">Всего минусов:</span><span id="likes-total-dislikes" style="color: var(--accent-red); font-weight: bold;">0</span></div>
                 </div>
                 <div class="form-group">
                     <label>Новое значение рейтинга (накрутка)</label>
