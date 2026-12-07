@@ -3,33 +3,23 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>МАРКСИСТСКАЯ ИНИЦИАТИВА — Архив</title>
+    <title>МАРКСИСТСКАЯ ИНИЦИАТИВА</title>
     <link rel="icon" type="image/png" href="https://res.cloudinary.com/skz6q5pl/image/upload/v1796658320/z5omz0p8c1xmp7vxexez.png">
-    
-    <!-- Open Graph Meta -->
-    <meta property="og:site_name" content="МАРКСИСТСКАЯ ИНИЦИАТИВА">
-    <meta property="og:type" content="website">
-    <meta property="og:title" id="og-title" content="МАРКСИСТСКАЯ ИНИЦИАТИВА — Архив">
-    <meta property="og:description" id="og-description" content="Архив статей, видео, музыки и книг.">
-    <meta property="og:image" id="og-image" content="https://res.cloudinary.com/skz6q5pl/image/upload/v1796658320/z5omz0p8c1xmp7vxexez.png">
-    <meta property="og:url" id="og-url" content="https://orbit.kralin.su">
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" id="twitter-title" content="МАРКСИСТСКАЯ ИНИЦИАТИВА — Архив">
-    <meta name="twitter:description" id="twitter-description" content="Архив статей, видео, музыки и книг.">
-    <meta name="twitter:image" id="twitter-image" content="https://res.cloudinary.com/skz6q5pl/image/upload/v1796658320/z5omz0p8c1xmp7vxexez.png">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=VT323&family=Montserrat:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=VT323&family=Montserrat:wght@500;700;900&display=swap" rel="stylesheet">
     <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
-    
+
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
-        import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-analytics.js";
-        import { getFirestore, collection, query, orderBy, getDocs, getDoc, doc, updateDoc, increment } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
-        import { 
-            getAuth, GoogleAuthProvider, OAuthProvider, signInWithPopup, 
-            createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged 
+        import {
+            getFirestore, collection, query, orderBy, getDocs, doc, getDoc,
+            updateDoc, increment
+        } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        import {
+            getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+            signInWithPopup, GoogleAuthProvider, OAuthProvider, onAuthStateChanged, signOut
         } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-auth.js";
 
         const firebaseConfig = {
@@ -42,482 +32,626 @@
             measurementId: "G-HY2LRW1Q8T"
         };
 
-        const app = initializeApp(firebaseConfig);
-        const analytics = getAnalytics(app);
-        const db = getFirestore(app);
-        const auth = getAuth(app);
+        // Базовый домен сайта — для корректных share-ссылок
+        const SITE_BASE_URL = 'https://mi.pavlov.su';
+
+        let db = null;
+        let auth = null;
+
+        try {
+            const app = initializeApp(firebaseConfig);
+            db = getFirestore(app);
+            auth = getAuth(app);
+        } catch (err) {
+            pushDebugError("Firebase init error: " + (err && err.message ? err.message : String(err)));
+        }
+
+        const googleProvider = new GoogleAuthProvider();
+        const appleProvider = new OAuthProvider('apple.com');
 
         let currentUser = null;
-        let isLoginMode = false;
+        let isRegisterMode = true;
         let currentLang = 'ru';
-        const translationCache = new Map();
-        const userVotes = JSON.parse(localStorage.getItem('orbit_user_votes') || '{}');
-        const viewedPosts = new Set();
-        let activeVideoForDownload = '';
-        let selectorCallback = null;
-        
-        let currentSection = 'posts';
-        let searchQuery = '';
-        let searchFilter = 'all';
+        let currentFilter = 'all';
+        let userVotes = {};
+        let viewedPosts = new Set();
         let currentPostId = null;
+        let currentPostSection = null;
+        let activeVideoForDownload = null;
+        let selectorCallback = null;
 
-        // --- Auth ---
-        window.openAuthModal = function() {
-            if (currentUser) {
-                if (confirm(`Вы вошли как ${currentUser.displayName || currentUser.email}.\nВыйти из аккаунта?`)) signOut(auth);
-                return;
-            }
-            document.getElementById('auth-modal').style.display = 'flex';
-        };
-        window.closeAuthModal = function() { document.getElementById('auth-modal').style.display = 'none'; };
-        window.toggleAuthMode = function() {
-            isLoginMode = !isLoginMode;
-            document.getElementById('auth-modal-title').textContent = isLoginMode ? 'Вход в аккаунт' : 'Регистрация';
-            document.getElementById('auth-submit-btn').textContent = isLoginMode ? 'Войти' : 'Зарегистрироваться';
-            document.getElementById('auth-toggle-text').textContent = isLoginMode ? 'Ещё нет аккаунта?' : 'Уже есть аккаунт?';
-            document.getElementById('auth-toggle-link').textContent = isLoginMode ? 'Зарегистрироваться' : 'Войти';
-        };
-        window.handleEmailAuth = async function(e) {
-            e.preventDefault();
-            const email = document.getElementById('auth-email').value;
-            const password = document.getElementById('auth-password').value;
-            try {
-                if (isLoginMode) await signInWithEmailAndPassword(auth, email, password);
-                else await createUserWithEmailAndPassword(auth, email, password);
-                closeAuthModal();
-            } catch (error) { alert('Ошибка авторизации: ' + error.message); }
-        };
-        window.handleGoogleAuth = async function() {
-            try { await signInWithPopup(auth, new GoogleAuthProvider()); closeAuthModal(); }
-            catch (error) { alert('Ошибка входа через Google: ' + error.message); }
-        };
-        window.handleAppleAuth = async function() {
-            try { await signInWithPopup(auth, new OAuthProvider('apple.com')); closeAuthModal(); }
-            catch (error) { alert('Ошибка входа через Apple: ' + error.message); }
-        };
-        onAuthStateChanged(auth, (user) => {
-            currentUser = user;
-            const profileText = document.getElementById('header-profile-text');
-            profileText.textContent = user ? (user.displayName ? user.displayName.split(' ')[0] : 'Профиль') : 'Войти';
-        });
+        // ========== ЛОГ ОШИБОК В ИНТЕРФЕЙСЕ И ПОДВАЛЕ ==========
+        const debugLogs = [];
 
-        document.addEventListener('click', (e) => {
-            document.querySelectorAll('.v-more-menu.open').forEach(menu => {
-                if (!menu.contains(e.target) && !menu.previousElementSibling.contains(e.target)) {
-                    menu.classList.remove('open');
-                }
-            });
-        });
-
-        // --- Utils ---
-        function escapeHTML(str) {
-            if (!str) return '';
-            return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+        function formatErrorText(err) {
+            if (!err) return "Неизвестная ошибка";
+            const code = err.code ? `[${err.code}] ` : "";
+            const msg = err.message ? err.message : String(err);
+            return code + msg;
         }
+
+        function renderDebugConsole() {
+            const listEl = document.getElementById("debug-console-list");
+            const panelEl = document.getElementById("debug-console-panel");
+            const footerWin = document.getElementById("footer-window");
+            if (!listEl) return;
+
+            if (debugLogs.length > 0) {
+                if (footerWin) footerWin.classList.add("has-errors");
+                if (panelEl) panelEl.classList.add("has-errors");
+                listEl.innerHTML = debugLogs
+                    .slice(-25)
+                    .map(item => `<div class="debug-log-line">${escapeHTML(item)}</div>`)
+                    .join("");
+            } else {
+                if (footerWin) footerWin.classList.remove("has-errors");
+                if (panelEl) panelEl.classList.remove("has-errors");
+                listEl.innerHTML = `<div class="debug-log-empty">Ошибок в консоли не зафиксировано.</div>`;
+            }
+        }
+
+        function pushDebugError(text) {
+            const stamp = new Date().toLocaleTimeString('ru-RU', { hour12: false });
+            debugLogs.push(`[${stamp}] ${text}`);
+            renderDebugConsole();
+        }
+
+        window.toggleDebugConsole = function() {
+            const panel = document.getElementById("debug-console-panel");
+            if (!panel) return;
+            panel.classList.toggle("open");
+            renderDebugConsole();
+        };
+
+        window.clearDebugConsole = function() {
+            debugLogs.length = 0;
+            renderDebugConsole();
+        };
+
+        window.addEventListener("error", (event) => {
+            const detail = event.message || (event.error && event.error.message) || "Ошибка скрипта";
+            const loc = event.filename ? ` (${event.filename.split("/").pop()}:${event.lineno || 0})` : "";
+            pushDebugError(detail + loc);
+        });
+
+        window.addEventListener("unhandledrejection", (event) => {
+            const reason = event.reason && event.reason.message
+                ? event.reason.message
+                : String(event.reason || "Необработанный Promise rejection");
+            pushDebugError("Promise: " + reason);
+        });
+
+        // ========== УТИЛИТЫ БЕЗОПАСНОСТИ ==========
+        function escapeHTML(str) {
+            if (!str) return "";
+            return String(str)
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        // Экранирование для вставки в inline-атрибут onclick (одинарные кавычки)
+        function escapeJsAttr(str) {
+            if (str === null || str === undefined) return "";
+            return String(str)
+                .replace(/\\/g, "\\\\")
+                .replace(/'/g, "\\'")
+                .replace(/"/g, '\\"')
+                .replace(/\n/g, "\\n")
+                .replace(/\r/g, "\\r");
+        }
+
         function isValidURL(url) {
-            if (!url) return false;
+            if (!url || typeof url !== 'string') return false;
             try {
-                const parsed = new URL(url, window.location.origin);
-                return ['http:', 'https:', 'mailto:', 'tel:'].includes(parsed.protocol) || url.startsWith('/') || url.startsWith('#');
+                const u = new URL(url);
+                return u.protocol === 'http:' || u.protocol === 'https:';
             } catch { return false; }
         }
-        function safelySetTextContent(element, text) {
-            if (!element) return;
-            element.textContent = text || '';
-            element.setAttribute('data-original', text || '');
-        }
-        function saveUserVotes() { localStorage.setItem('orbit_user_votes', JSON.stringify(userVotes)); }
 
-        function sanitizeHTML(html) {
-            const allowedTags = ['B', 'I', 'U', 'S', 'SPAN', 'A', 'CODE', 'BR', 'P', 'DIV'];
-            const allowedAttrs = ['style', 'href', 'target', 'rel', 'class'];
+        function sanitizeHTML(dirty) {
+            if (!dirty) return "";
             const temp = document.createElement('div');
-            temp.innerHTML = html;
-            
-            function clean(node) {
-                if (node.nodeType === 3) return;
-                if (node.nodeType !== 1) { node.remove(); return; }
-                if (!allowedTags.includes(node.tagName)) {
-                    const parent = node.parentNode;
-                    while (node.firstChild) parent.insertBefore(node.firstChild, node);
-                    node.remove();
-                    return;
-                }
-                for (let i = node.attributes.length - 1; i >= 0; i--) {
-                    const attr = node.attributes[i];
-                    if (!allowedAttrs.includes(attr.name.toLowerCase()) || 
-                        (attr.name.toLowerCase() === 'href' && !isValidURL(attr.value)) ||
-                        attr.name.toLowerCase().startsWith('on')) {
-                        node.removeAttribute(attr.name);
+            temp.innerHTML = dirty;
+            const allowedTags = ['B', 'I', 'U', 'S', 'SPAN', 'A', 'CODE', 'BR'];
+            Array.from(temp.querySelectorAll('*')).forEach(el => {
+                if (!allowedTags.includes(el.tagName)) {
+                    el.replaceWith(...el.childNodes);
+                } else {
+                    for (let i = el.attributes.length - 1; i >= 0; i--) {
+                        const attr = el.attributes[i];
+                        const name = attr.name.toLowerCase();
+                        const val = attr.value.toLowerCase();
+                        if (name.startsWith('on') || val.includes('javascript:') || val.includes('data:')) {
+                            el.removeAttribute(attr.name);
+                        } else if (!['style', 'href', 'target', 'rel', 'class'].includes(name)) {
+                            el.removeAttribute(attr.name);
+                        }
+                    }
+                    if (el.tagName === 'A') {
+                        const href = el.getAttribute('href');
+                        if (!href || (!href.startsWith('http://') && !href.startsWith('https://') && !href.startsWith('/'))) {
+                            el.removeAttribute('href');
+                        } else {
+                            el.setAttribute('target', '_blank');
+                            el.setAttribute('rel', 'noopener noreferrer');
+                        }
                     }
                 }
-                Array.from(node.childNodes).forEach(clean);
-            }
-            Array.from(temp.childNodes).forEach(clean);
+            });
             return temp.innerHTML;
         }
 
-        async function fetchTranslation(text, targetLang = 'en') {
-            if (!text || !text.trim() || targetLang === 'ru') return text;
-            const cacheKey = `${targetLang}:${text}`;
-            if (translationCache.has(cacheKey)) return translationCache.get(cacheKey);
-            try {
-                const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=${targetLang}&dt=t&q=${encodeURIComponent(text)}`;
-                const res = await fetch(url);
-                const data = await res.json();
-                if (data && data[0]) {
-                    const result = data[0].map(item => item[0]).join('');
-                    translationCache.set(cacheKey, result);
-                    return result;
-                }
-            } catch (e) { console.warn("Translate error:", e); }
-            return text;
+        function safelySetTextContent(el, text) {
+            if (!el) return;
+            el.textContent = text;
         }
-
-        window.parseContent = function(text, mediaUrls, fallbackUrl) {
-            let urls = [];
-            if (mediaUrls && Array.isArray(mediaUrls)) urls = [...mediaUrls];
-            else if (fallbackUrl) urls = [fallbackUrl];
-            
-            let safeText = text || "";
-            
-            safeText = safeText.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (match, linkText, url) => {
-                if (isValidURL(url.trim())) return `<a href="${escapeHTML(url.trim())}" target="_blank" class="post-inline-link" rel="noopener noreferrer" onclick="event.stopPropagation()">${escapeHTML(linkText)}</a>`;
-                return escapeHTML(linkText);
-            });
-            
-            let usedIndexes = new Set();
-            safeText = safeText.replace(/\[img(\d+)\]/g, (match, num) => {
-                const idx = parseInt(num) - 1;
-                if (urls[idx] && isValidURL(urls[idx]) && urls[idx].match(/\.(jpg|jpeg|png|gif|webp|svg)/i)) {
-                    usedIndexes.add(idx);
-                    return `<img src="${escapeHTML(urls[idx])}" class="inline-post-img" alt="Фото" loading="lazy">`;
-                }
-                return "";
-            });
-
-            safeText = sanitizeHTML(safeText);
-
-            return `<div class="word-text i18n-translatability" data-original="${escapeHTML(text || "")}">${safeText}</div>`;
-        };
 
         function calculateReadTime(text) {
-            if (!text) return "0 сек";
-            const cleanText = text.replace(/<[^>]*>/g, '').replace(/\[.*?\]\(.*?\)/g, '');
-            const words = cleanText.trim().split(/\s+/).length;
-            const seconds = Math.round((words / 200) * 60);
-            if (seconds < 60) return `${seconds} сек`;
-            const minutes = Math.floor(seconds / 60);
-            return `${minutes} мин`;
+            if (!text) return "1 мин";
+            const clean = text.replace(/<[^>]*>/g, '').trim();
+            const words = clean ? clean.split(/\s+/).length : 0;
+            const mins = Math.max(1, Math.ceil(words / 200));
+            return `${mins} мин`;
         }
 
-        window.switchTab = function(tabId) {
-            if (currentPostId) {
-                closePostPage();
+        // Построение "красивой" ссылки на пост от домена сайта
+        function buildPostUrl(sectionId, postId) {
+            return `${SITE_BASE_URL}/${encodeURIComponent(sectionId)}/${encodeURIComponent(postId)}`;
+        }
+
+        // ========== СОСТОЯНИЕ ГОЛОСОВ ==========
+        function loadUserVotes() {
+            try {
+                const saved = localStorage.getItem('orbit_user_votes');
+                if (saved) userVotes = JSON.parse(saved);
+            } catch (e) {}
+        }
+        function saveUserVotes() {
+            try { localStorage.setItem('orbit_user_votes', JSON.stringify(userVotes)); } catch (e) {}
+        }
+        loadUserVotes();
+
+        window.showToast = function(msg) {
+            let toast = document.getElementById('orbit-toast');
+            if (!toast) {
+                toast = document.createElement('div');
+                toast.id = 'orbit-toast';
+                toast.className = 'toast';
+                document.body.appendChild(toast);
             }
-            currentSection = tabId;
+            toast.textContent = msg;
+            toast.classList.add('show');
+            setTimeout(() => { toast.classList.remove('show'); }, 2500);
+        };
+
+        window.sharePost = async function(title, url) {
+            try {
+                if (navigator.share) {
+                    await navigator.share({ title: title, url: url });
+                    window.showToast("Ссылка отправлена!");
+                } else {
+                    await navigator.clipboard.writeText(url);
+                    window.showToast("Ссылка скопирована!");
+                }
+            } catch (err) {
+                try {
+                    const textArea = document.createElement('textarea');
+                    textArea.value = url;
+                    document.body.appendChild(textArea);
+                    textArea.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(textArea);
+                    window.showToast("Ссылка скопирована!");
+                } catch {
+                    window.showToast("Скопируйте ссылку: " + url);
+                }
+            }
+        };
+
+        // ========== НАВИГАЦИЯ И САЙДБАР ==========
+        window.toggleSidebar = function() {
+            const sb = document.getElementById('sidebar');
+            const ov = document.getElementById('sidebar-overlay');
+            if (sb) sb.classList.toggle('open');
+            if (ov) ov.classList.toggle('active');
+        };
+        window.closeSidebar = function() {
+            const sb = document.getElementById('sidebar');
+            const ov = document.getElementById('sidebar-overlay');
+            if (sb) sb.classList.remove('open');
+            if (ov) ov.classList.remove('active');
+        };
+        window.toggleLangModal = function() {
+            const m = document.getElementById('lang-modal');
+            if (m) m.style.display = (m.style.display === 'flex') ? 'none' : 'flex';
+        };
+
+        window.switchTab = function(tabId) {
+            closeSidebar();
+            const postPage = document.getElementById('post-page');
+            const mainWrapper = document.querySelector('.main-wrapper');
+            if (postPage) postPage.style.display = 'none';
+            if (mainWrapper) mainWrapper.style.display = 'block';
+
             document.querySelectorAll('.main-section').forEach(sec => {
-                sec.classList.remove('active-anim');
                 sec.style.display = 'none';
+                sec.classList.remove('tab-enter');
             });
+
             const target = document.getElementById(`section-${tabId}`);
             if (target) {
                 target.style.display = 'block';
                 void target.offsetWidth;
-                target.classList.add('active-anim');
+                target.classList.add('tab-enter');
             }
+
             document.querySelectorAll('.nav-tab-btn').forEach(btn => {
                 btn.classList.toggle('active', btn.dataset.tab === tabId);
             });
-            searchQuery = '';
-            const searchInput = document.getElementById(`search-input-${tabId}`);
-            if (searchInput) searchInput.value = '';
-            if (tabId !== 'about') {
-                applySearchAndFilter(tabId);
-            }
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-            closeSidebar();
+
+            window.scrollTo({ top: 0, behavior: 'auto' });
         };
 
-        window.applySearchAndFilter = function(sectionId = currentSection) {
-            if (sectionId === 'about') return;
-            const input = document.getElementById(`search-input-${sectionId}`) || document.getElementById(`search-input-${currentSection}`);
-            if (input) searchQuery = input.value.toLowerCase().trim();
-            
-            const cards = document.querySelectorAll(`#container-${sectionId} .card`);
-            cards.forEach(card => {
-                const title = (card.dataset.title || '').toLowerCase();
-                const author = (card.dataset.author || '').toLowerCase();
-                let match = false;
-                
-                if (searchFilter === 'title') match = title.includes(searchQuery);
-                else if (searchFilter === 'author') match = author.includes(searchQuery);
-                else match = title.includes(searchQuery) || author.includes(searchQuery);
-                
-                if (match) {
-                    card.style.display = '';
-                    card.classList.add('card-appear');
-                    void card.offsetWidth;
-                    card.style.animation = 'none';
-                    card.offsetHeight;
-                    card.style.animation = '';
+        // ========== АВТОРИЗАЦИЯ ==========
+        window.openAuthModal = function() {
+            if (currentUser) {
+                if (confirm("Выйти из аккаунта?")) signOut(auth);
+                return;
+            }
+            const modal = document.getElementById('auth-modal');
+            if (modal) modal.style.display = 'flex';
+        };
+        window.closeAuthModal = function() {
+            const modal = document.getElementById('auth-modal');
+            if (modal) modal.style.display = 'none';
+        };
+        window.toggleAuthMode = function() {
+            isRegisterMode = !isRegisterMode;
+            const title = document.getElementById('auth-modal-title');
+            const btn = document.getElementById('auth-submit-btn');
+            const toggleText = document.getElementById('auth-toggle-text');
+            const toggleLink = document.getElementById('auth-toggle-link');
+            if (isRegisterMode) {
+                title.textContent = "Регистрация";
+                btn.textContent = "Зарегистрироваться";
+                toggleText.textContent = "Уже есть аккаунт?";
+                toggleLink.textContent = "Войти";
+            } else {
+                title.textContent = "Вход";
+                btn.textContent = "Войти";
+                toggleText.textContent = "Нет аккаунта?";
+                toggleLink.textContent = "Регистрация";
+            }
+        };
+        window.handleEmailAuth = async function(e) {
+            e.preventDefault();
+            if (!auth) { pushDebugError("Auth не инициализирован"); return; }
+            const email = document.getElementById('auth-email').value.trim();
+            const pass = document.getElementById('auth-password').value.trim();
+            if (!email || !pass) return;
+            try {
+                if (isRegisterMode) {
+                    await createUserWithEmailAndPassword(auth, email, pass);
+                    window.showToast("Регистрация успешна!");
                 } else {
-                    card.style.display = 'none';
+                    await signInWithEmailAndPassword(auth, email, pass);
+                    window.showToast("Вход выполнен!");
+                }
+                closeAuthModal();
+            } catch (err) {
+                pushDebugError("Auth error: " + formatErrorText(err));
+                window.showToast("Ошибка: " + err.message);
+            }
+        };
+        window.handleGoogleAuth = async function() {
+            if (!auth) { pushDebugError("Auth не инициализирован"); return; }
+            try {
+                await signInWithPopup(auth, googleProvider);
+                closeAuthModal();
+                window.showToast("Вход через Google выполнен!");
+            } catch (err) {
+                pushDebugError("Google auth: " + formatErrorText(err));
+                window.showToast("Ошибка Google: " + err.message);
+            }
+        };
+        window.handleAppleAuth = async function() {
+            if (!auth) { pushDebugError("Auth не инициализирован"); return; }
+            try {
+                await signInWithPopup(auth, appleProvider);
+                closeAuthModal();
+                window.showToast("Вход через Apple выполнен!");
+            } catch (err) {
+                pushDebugError("Apple auth: " + formatErrorText(err));
+                window.showToast("Ошибка Apple: " + err.message);
+            }
+        };
+
+        if (auth) {
+            onAuthStateChanged(auth, (user) => {
+                currentUser = user;
+                const btnText = document.getElementById('header-profile-text');
+                if (btnText) {
+                    btnText.textContent = user ? (user.displayName || user.email?.split('@')[0] || 'Профиль') : 'Войти';
                 }
             });
-        };
+        }
 
+        // ========== ПОИСК И ФИЛЬТРЫ ==========
         window.openFilterModal = function() {
-            document.getElementById('filter-modal').style.display = 'flex';
+            const modal = document.getElementById('filter-modal');
+            if (modal) modal.style.display = 'flex';
         };
         window.closeFilterModal = function() {
-            document.getElementById('filter-modal').style.display = 'none';
+            const modal = document.getElementById('filter-modal');
+            if (modal) modal.style.display = 'none';
         };
         window.setFilter = function(filterType) {
-            searchFilter = filterType;
+            currentFilter = filterType;
             document.querySelectorAll('.filter-option-btn').forEach(btn => {
                 btn.classList.toggle('active', btn.dataset.filter === filterType);
             });
-            applySearchAndFilter();
             closeFilterModal();
-        };
-
-        window.openPostPage = async function(collectionName, docId) {
-            document.querySelectorAll('video, audio').forEach(m => m.pause());
-            currentPostId = docId;
-            
-            const cleanUrl = `${window.location.origin}/${collectionName}/${docId}`;
-            window.history.pushState({ id: docId, collection: collectionName }, '', cleanUrl);
-            
-            document.querySelector('.main-wrapper').style.display = 'none';
-            document.querySelector('footer').style.display = 'none';
-            
-            const postPage = document.getElementById('post-page');
-            postPage.style.display = 'block';
-            postPage.innerHTML = `<div class="loader-container"><div class="loader"></div><p>Загрузка поста...</p></div>`;
-            
-            try {
-                const docSnap = await getDoc(doc(db, collectionName, docId));
-                if (docSnap.exists()) {
-                    const data = docSnap.data();
-                    renderPostPage(collectionName, docId, data);
-                } else {
-                    postPage.innerHTML = `<div style="text-align:center; padding: 50px; color: #ff4d4d;">Пост не найден.</div>`;
-                }
-            } catch (e) {
-                postPage.innerHTML = `<div style="text-align:center; padding: 50px; color: #ff4d4d;">Ошибка загрузки: ${e.message}</div>`;
+            const activeTabBtn = document.querySelector('.nav-tab-btn.active');
+            if (activeTabBtn && activeTabBtn.dataset.tab) {
+                window.applySearchAndFilter(activeTabBtn.dataset.tab);
             }
         };
+        window.applySearchAndFilter = function(sectionId) {
+            const input = document.getElementById(`search-input-${sectionId}`);
+            const container = document.getElementById(`container-${sectionId}`);
+            if (!input || !container) return;
+            const queryText = input.value.toLowerCase().trim();
+            const cards = container.querySelectorAll('.media-card');
 
-        window.closePostPage = function() {
-            document.querySelectorAll('#post-page video, #post-page audio').forEach(m => m.pause());
-            window.history.pushState({}, '', window.location.origin);
-            document.getElementById('post-page').style.display = 'none';
-            document.querySelector('.main-wrapper').style.display = 'block';
-            document.querySelector('footer').style.display = 'block';
-            currentPostId = null;
+            cards.forEach(card => {
+                const title = (card.dataset.title || '').toLowerCase();
+                const author = (card.dataset.author || '').toLowerCase();
+                const text = (card.querySelector('.word-text')?.textContent || '').toLowerCase();
+
+                let match = true;
+                if (queryText) {
+                    if (currentFilter === 'title') match = title.includes(queryText);
+                    else if (currentFilter === 'author') match = author.includes(queryText);
+                    else match = title.includes(queryText) || author.includes(queryText) || text.includes(queryText);
+                }
+                card.style.display = match ? '' : 'none';
+            });
         };
 
-        function createVideoPlayerHTML(mediaUrl, docId = '', title = '') {
+        // ========== ПАРСИНГ КОНТЕНТА ==========
+        window.parseContent = function(rawText, mediaUrls, mediaUrl) {
+            if (!rawText) return '';
+            let imgs = [];
+            if (mediaUrls && Array.isArray(mediaUrls) && mediaUrls.length > 0) {
+                imgs = mediaUrls;
+            } else if (mediaUrl) {
+                imgs = [mediaUrl];
+            }
+
+            let text = rawText;
+            text = text.replace(/\[img(\d+)\]/g, (match, num) => {
+                const idx = parseInt(num, 10) - 1;
+                if (imgs[idx] && isValidURL(imgs[idx])) {
+                    return `<img src="${escapeHTML(imgs[idx])}" class="inline-post-img" loading="lazy">`;
+                }
+                return '';
+            });
+
+            text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (match, linkText, url) => {
+                return isValidURL(url) ? `<a href="${escapeHTML(url)}" target="_blank" rel="noopener noreferrer" class="post-inline-link" onclick="event.stopPropagation()">${escapeHTML(linkText)}</a>` : escapeHTML(linkText);
+            });
+
+            return `<div class="word-text i18n-translatability" data-original="${escapeHTML(text)}">${sanitizeHTML(text)}</div>`;
+        };
+
+        function createVideoPlayerHTML(src, postId, title) {
+            const safeTitleAttr = escapeHTML(title || 'Видео');
             return `
-                <div class="custom-video-player" data-post-id="${escapeHTML(docId)}" data-post-title="${escapeHTML(title)}">
+                <div class="custom-video-player" data-post-id="${escapeHTML(postId)}" data-post-title="${safeTitleAttr}">
                     <div class="v-wrapper">
-                        <video preload="metadata" playsinline webkit-playsinline data-src="${mediaUrl}"></video>
-                        <div class="v-overlay"><button class="v-play-center" type="button"><i class="material-icons-round">play_arrow</i></button></div>
-                        <div class="v-gesture-speed"><i class="material-icons-round">fast_forward</i> 2X</div>
-                        <div class="v-gesture-seek v-gesture-seek-left"><i class="material-icons-round">fast_rewind</i> <span>-5 сек</span></div>
-                        <div class="v-gesture-seek v-gesture-seek-right"><i class="material-icons-round">fast_forward</i> <span>+5 сек</span></div>
+                        <video data-src="${escapeHTML(src)}" preload="none" playsinline webkit-playsinline></video>
+                        <div class="v-overlay">
+                            <button type="button" class="v-play-center" title="Воспроизвести"><i class="material-icons-round">play_arrow</i></button>
+                        </div>
+                        <div class="v-gesture-speed"><i class="material-icons-round">fast_forward</i> 2x</div>
+                        <div class="v-gesture-seek v-gesture-seek-left"><i class="material-icons-round">replay_5</i><span>-5с</span></div>
+                        <div class="v-gesture-seek v-gesture-seek-right"><i class="material-icons-round">forward_5</i><span>+5с</span></div>
                     </div>
                     <div class="v-controls">
-                        <button class="v-btn v-play-btn" type="button"><i class="material-icons-round">play_arrow</i></button>
+                        <button type="button" class="v-btn v-play-btn" title="Воспроизвести/Пауза"><i class="material-icons-round">play_arrow</i></button>
                         <div class="v-progress-bar"><div class="v-progress-fill"></div></div>
                         <span class="v-time-display">00:00 / 00:00</span>
-                        <div style="position: relative;">
-                            <button class="v-btn v-more-btn" type="button" title="Ещё"><i class="material-icons-round">more_vert</i></button>
-                            <div class="v-more-menu">
-                                <button class="v-menu-item v-menu-mute" type="button"><i class="material-icons-round">volume_off</i> Убрать звук</button>
-                                <button class="v-menu-item v-menu-speed" type="button"><i class="material-icons-round">speed</i> Скорость</button>
-                                <button class="v-menu-item v-menu-quality" type="button"><i class="material-icons-round">high_quality</i> Качество</button>
-                                <button class="v-menu-item v-menu-download" type="button"><i class="material-icons-round">file_download</i> Скачать</button>
-                                <button class="v-menu-item v-menu-share" type="button"><i class="material-icons-round">share</i> Поделиться</button>
-                            </div>
-                        </div>
-                        <button class="v-btn v-fs-btn" type="button" title="На весь экран"><i class="material-icons-round">fullscreen</i></button>
+                        <button type="button" class="v-btn v-more-btn" title="Дополнительно"><i class="material-icons-round">more_vert</i></button>
+                        <button type="button" class="v-btn v-fs-btn" title="На весь экран"><i class="material-icons-round">fullscreen</i></button>
+                    </div>
+                    <div class="v-more-menu">
+                        <button type="button" class="v-menu-item v-menu-mute"><i class="material-icons-round">volume_off</i> Убрать звук</button>
+                        <button type="button" class="v-menu-item v-menu-speed"><i class="material-icons-round">speed</i> Скорость</button>
+                        <button type="button" class="v-menu-item v-menu-quality"><i class="material-icons-round">hd</i> Качество</button>
+                        <button type="button" class="v-menu-item v-menu-download"><i class="material-icons-round">download</i> Скачать</button>
+                        <button type="button" class="v-menu-item v-menu-share"><i class="material-icons-round">share</i> Поделиться</button>
                     </div>
                 </div>
             `;
         }
 
-        function createAudioPlayerHTML(mediaUrl) {
+        function createAudioPlayerHTML(src) {
             return `
                 <div class="custom-audio-player">
-                    <audio src="${mediaUrl}" preload="metadata"></audio>
-                    <button class="play-btn" type="button"><i class="material-icons-round">play_arrow</i></button>
+                    <audio src="${escapeHTML(src)}" preload="none"></audio>
+                    <button type="button" class="play-btn" title="Воспроизвести"><i class="material-icons-round">play_arrow</i></button>
                     <div class="progress-bar"><div class="progress-fill"></div></div>
                     <span class="time-display">00:00 / 00:00</span>
                 </div>
             `;
         }
 
-        function renderPostPage(collectionName, docId, data) {
+        // ========== СТРАНИЦА ПОСТА ==========
+        window.openPostPage = async function(sectionId, postId) {
+            const mainWrapper = document.querySelector('.main-wrapper');
             const postPage = document.getElementById('post-page');
-            const title = data.title || "[Без заголовка]";
-            const safeTitle = escapeHTML(title);
-            const author = data.author || "";
-            const safeAuthor = escapeHTML(author);
-            const mediaUrl = (data.mediaUrl || (data.mediaUrls && data.mediaUrls[0]) || "");
-            const safeMediaUrl = isValidURL(mediaUrl) ? escapeHTML(mediaUrl) : "";
-            const fileUrl = data.fileUrl || "";
-            const safeFileUrl = isValidURL(fileUrl) ? escapeHTML(fileUrl) : "";
-            const score = data.rating || 0;
-            const voteKey = `${collectionName}_${docId}`;
-            const userVote = userVotes[voteKey] || 0;
-            
-            let dateStr = "";
-            if (data.createdAt) {
-                const dateObj = data.createdAt.toDate ? data.createdAt.toDate() : new Date(data.createdAt);
-                if (!isNaN(dateObj.getTime())) {
-                    dateStr = dateObj.toLocaleDateString('ru-RU', { day: '2-digit', month: 'long', year: 'numeric' });
-                }
-            }
-            
-            const readTime = calculateReadTime(data.text);
-            
-            let ratingScoreClass = "neutral", scoreText = "0";
-            if (score > 0) { ratingScoreClass = "positive"; scoreText = `+${score}`; }
-            else if (score < 0) { ratingScoreClass = "negative"; scoreText = `${score}`; }
-            
-            let parsedContent = window.parseContent(data.text, data.mediaUrls, data.mediaUrl);
-            
-            const attachmentsHtml = (data.attachments && data.attachments.length > 0)
-                ? `<div class="attachments-list">${data.attachments.map(a => `<a href="${a.url}" target="_blank" class="attachment-link"><i class="material-icons-round">attach_file</i> ${escapeHTML(a.name || 'Файл')}</a>`).join('')}</div>`
-                : '';
+            if (!postPage || !db) return;
 
-            let mediaBlock = '';
-            if (collectionName === 'video' && safeMediaUrl) {
-                mediaBlock = createVideoPlayerHTML(safeMediaUrl, docId, title);
-            } else if (collectionName === 'music' && safeMediaUrl) {
-                mediaBlock = createAudioPlayerHTML(safeMediaUrl);
-            } else if (safeMediaUrl) {
-                mediaBlock = `<img src="${safeMediaUrl}" class="inline-post-img" style="margin-bottom:20px; max-height:400px;">`;
-            }
+            currentPostSection = sectionId;
+            currentPostId = postId;
 
-            updateMetaTags(safeTitle, data.text || '', safeMediaUrl);
-
-            const likeIconName = userVote === 1 ? 'favorite' : 'favorite_border';
-            const dislikeIconName = userVote === -1 ? 'thumb_down' : 'thumb_down_alt';
-
+            if (mainWrapper) mainWrapper.style.display = 'none';
+            postPage.style.display = 'block';
             postPage.innerHTML = `
-                <div class="post-page-container">
-                    <button class="back-btn" onclick="closePostPage()">
-                        <i class="material-icons-round">arrow_back</i> Назад
-                    </button>
-                    
-                    <div class="post-page-card">
-                        <div class="win95-titlebar"><span>DOC_VIEWER.EXE</span><span>[_][X]</span></div>
-                        <h1 class="post-page-title">${safeTitle}</h1>
-                        
-                        <div class="post-page-meta">
-                            ${safeAuthor ? `<div class="card-author">${safeAuthor}</div>` : ''}
-                            ${dateStr ? `<div class="card-date"><i class="material-icons-round">calendar_today</i> ${dateStr}</div>` : ''}
-                            <div class="card-date"><i class="material-icons-round">schedule</i> ${readTime}</div>
-                        </div>
-                        
-                        <div class="post-page-content">
-                            ${mediaBlock}
-                            ${parsedContent}
-                            ${attachmentsHtml}
-                            ${safeFileUrl ? `<a href="${safeFileUrl}" target="_blank" class="btn-book" style="margin-top:20px; width:auto; display:inline-flex;">Скачать файл</a>` : ''}
-                        </div>
-                        
-                        <div class="post-page-footer">
-                            <div class="google-plus-rating" id="post-rating-${docId}">
-                                <button class="btn-vote btn-vote-plus ${userVote === 1 ? 'voted-plus' : ''}" onclick="handleVote('${docId}', 1, '${collectionName}', 'post')" title="Нравится"><i class="material-icons-round">${likeIconName}</i></button>
-                                <span class="rating-score ${ratingScoreClass}">${scoreText}</span>
-                                <button class="btn-vote btn-vote-minus ${userVote === -1 ? 'voted-minus' : ''}" onclick="handleVote('${docId}', -1, '${collectionName}', 'post')" title="Не нравится"><i class="material-icons-round">${dislikeIconName}</i></button>
-                            </div>
-                            
-                            <button class="share-btn" onclick="sharePost('${safeTitle}', '${window.location.origin}/${collectionName}/${docId}')">
-                                <i class="material-icons-round">share</i> Поделиться
-                            </button>
-                        </div>
-                    </div>
+                <div class="post-page-container slide-up">
+                    <button type="button" class="back-btn" onclick="closePostPage()"><i class="material-icons-round">arrow_back</i> Назад</button>
+                    <div class="loader-container"><div class="loader"></div><div>Загрузка публикации...</div></div>
                 </div>
             `;
-            
-            if (collectionName === 'video') {
-                const playerContainer = postPage.querySelector('.post-page-card');
-                if (playerContainer) window.initCustomVideoPlayer(playerContainer);
-            } else if (collectionName === 'music') {
-                const playerContainer = postPage.querySelector('.post-page-card');
-                if (playerContainer) window.initCustomAudioPlayer(playerContainer);
+            window.scrollTo({ top: 0, behavior: 'auto' });
+
+            try {
+                const docSnap = await getDoc(doc(db, sectionId, postId));
+                if (!docSnap.exists()) {
+                    currentPostId = null;
+                    currentPostSection = null;
+                    postPage.innerHTML = `
+                        <div class="post-page-container slide-up">
+                            <button type="button" class="back-btn" onclick="closePostPage()"><i class="material-icons-round">arrow_back</i> Назад</button>
+                            <div class="post-page-card"><div class="error-box-win95">Публикация не найдена.</div></div>
+                        </div>
+                    `;
+                    return;
+                }
+
+                const data = docSnap.data();
+                window.registerView(sectionId, postId);
+
+                const title = escapeHTML(data.title || "[Без заголовка]");
+                const author = escapeHTML(data.author || "");
+                const mediaUrl = data.mediaUrl || (data.mediaUrls && data.mediaUrls[0]) || "";
+                const safeMediaUrl = isValidURL(mediaUrl) ? escapeHTML(mediaUrl) : "";
+                const fileUrl = isValidURL(data.fileUrl || "") ? escapeHTML(data.fileUrl) : "";
+                const score = data.rating || 0;
+                const voteKey = `${sectionId}_${postId}`;
+                const userVote = userVotes[voteKey] || 0;
+
+                let dateStr = "";
+                if (data.createdAt) {
+                    const dObj = data.createdAt.toDate ? data.createdAt.toDate() : new Date(data.createdAt);
+                    if (!isNaN(dObj.getTime())) {
+                        dateStr = dObj.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
+                    }
+                }
+                const readTime = calculateReadTime(data.text);
+
+                let ratingScoreClass = "neutral", scoreText = "0";
+                if (score > 0) { ratingScoreClass = "positive"; scoreText = `+${score}`; }
+                else if (score < 0) { ratingScoreClass = "negative"; scoreText = `${score}`; }
+
+                const parsedContent = window.parseContent(data.text, data.mediaUrls, data.mediaUrl);
+                // Share-ссылка теперь от домена сайта, а не от window.location.origin
+                const shareUrl = buildPostUrl(sectionId, postId);
+                const likeIconName = userVote === 1 ? 'favorite' : 'favorite_border';
+                const dislikeIconName = userVote === -1 ? 'thumb_down' : 'thumb_down_alt';
+
+                const safePostIdForJs = escapeJsAttr(postId);
+                const safeSectionIdForJs = escapeJsAttr(sectionId);
+                const safeShareUrlForJs = escapeJsAttr(shareUrl);
+                const safeTitleForJs = escapeJsAttr(data.title || "[Без заголовка]");
+
+                let mediaHtml = '';
+                if (sectionId === 'video') {
+                    mediaHtml = safeMediaUrl ? createVideoPlayerHTML(safeMediaUrl, postId, data.title || 'Видео') : '';
+                } else if (sectionId === 'music') {
+                    mediaHtml = safeMediaUrl ? createAudioPlayerHTML(safeMediaUrl) : '';
+                } else if (safeMediaUrl) {
+                    mediaHtml = `<img src="${safeMediaUrl}" class="inline-post-img" style="max-height:420px;">`;
+                }
+
+                const bookHtml = (sectionId === 'books' && fileUrl)
+                    ? `<a href="${fileUrl}" target="_blank" rel="noopener noreferrer" class="btn-book">Скачать книгу</a>`
+                    : '';
+
+                const attachmentsHtml = (data.attachments && data.attachments.length > 0)
+                    ? `<div class="attachments-list">${data.attachments.map(a => `<a href="${escapeHTML(a.url)}" target="_blank" rel="noopener noreferrer" class="attachment-link"><i class="material-icons-round">attach_file</i> ${escapeHTML(a.name || 'Файл')}</a>`).join('')}</div>`
+                    : '';
+
+                postPage.innerHTML = `
+                    <div class="post-page-container slide-up">
+                        <button type="button" class="back-btn" onclick="closePostPage()"><i class="material-icons-round">arrow_back</i> Назад</button>
+                        <div class="post-page-card">
+                            <div class="win95-titlebar"><span>ENTRY.VIEW</span><span>[X]</span></div>
+                            <h1 class="post-page-title">${title}</h1>
+                            <div class="post-page-meta">
+                                ${author ? `<div class="card-author">Автор: ${author}</div>` : ''}
+                                ${dateStr ? `<div class="card-date"><i class="material-icons-round">calendar_today</i> ${dateStr}</div>` : ''}
+                                <div class="card-date"><i class="material-icons-round">schedule</i> ${readTime}</div>
+                            </div>
+                            <div class="post-page-content">
+                                ${mediaHtml}
+                                ${parsedContent}
+                                ${bookHtml}
+                                ${attachmentsHtml}
+                            </div>
+                            <div class="post-page-footer">
+                                <div class="google-plus-rating" id="post-rating-${escapeHTML(postId)}">
+                                    <button type="button" class="btn-vote btn-vote-plus ${userVote === 1 ? 'voted-plus' : ''}" onclick="handleVote('${safePostIdForJs}', 1, '${safeSectionIdForJs}', 'post')"><i class="material-icons-round">${likeIconName}</i></button>
+                                    <span class="rating-score ${ratingScoreClass}">${scoreText}</span>
+                                    <button type="button" class="btn-vote btn-vote-minus ${userVote === -1 ? 'voted-minus' : ''}" onclick="handleVote('${safePostIdForJs}', -1, '${safeSectionIdForJs}', 'post')"><i class="material-icons-round">${dislikeIconName}</i></button>
+                                </div>
+                                <button type="button" class="share-btn" onclick="sharePost('${safeTitleForJs}', '${safeShareUrlForJs}')"><i class="material-icons-round">share</i> Поделиться</button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                if (sectionId === 'music') window.initCustomAudioPlayer(postPage);
+                else if (sectionId === 'video') window.initCustomVideoPlayer(postPage);
+
+                if (currentLang !== 'ru') applyLanguage(currentLang);
+            } catch (err) {
+                pushDebugError("openPostPage error: " + formatErrorText(err));
+                currentPostId = null;
+                currentPostSection = null;
+                postPage.innerHTML = `
+                    <div class="post-page-container slide-up">
+                        <button type="button" class="back-btn" onclick="closePostPage()"><i class="material-icons-round">arrow_back</i> Назад</button>
+                        <div class="post-page-card"><div class="error-box-win95">Ошибка открытия публикации: ${escapeHTML(formatErrorText(err))}</div></div>
+                    </div>
+                `;
             }
-            
-            postPage.querySelector('.post-page-container').classList.add('slide-up');
+        };
+
+        window.closePostPage = function() {
+            const postPage = document.getElementById('post-page');
+            const mainWrapper = document.querySelector('.main-wrapper');
+            if (postPage) postPage.style.display = 'none';
+            if (mainWrapper) mainWrapper.style.display = 'block';
+            currentPostId = null;
+            currentPostSection = null;
+        };
+
+        // ========== ПЕРЕВОД ==========
+        async function fetchTranslation(text, targetLang) {
+            if (!text || targetLang === 'ru') return text;
+            try {
+                const res = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=ru&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(text)}`);
+                const data = await res.json();
+                return data[0].map(item => item[0]).join('');
+            } catch { return text; }
         }
 
-        function updateMetaTags(title, text, imageUrl) {
-            const cleanText = text.replace(/<[^>]*>/g, '').substring(0, 150);
-            const finalImage = imageUrl || "https://res.cloudinary.com/skz6q5pl/image/upload/v1796658320/z5omz0p8c1xmp7vxexez.png";
-            
-            document.title = title + " — МАРКСИСТСКАЯ ИНИЦИАТИВА";
-            document.getElementById('og-title').content = title;
-            document.getElementById('og-description').content = cleanText;
-            document.getElementById('og-image').content = finalImage;
-            document.getElementById('og-url').content = window.location.href;
-            
-            document.getElementById('twitter-title').content = title;
-            document.getElementById('twitter-description').content = cleanText;
-            document.getElementById('twitter-image').content = finalImage;
-        }
-
-        window.sharePost = function(title, cleanUrl) {
-            const finalUrl = cleanUrl || window.location.href;
-            if (navigator.share) {
-                navigator.share({ title: title, url: finalUrl }).catch(() => {});
-            } else {
-                navigator.clipboard.writeText(finalUrl).then(() => {
-                    showToast('Ссылка скопирована!');
-                });
-            }
-        };
-
-        function showToast(message) {
-            let toast = document.getElementById('toast');
-            if (!toast) {
-                toast = document.createElement('div');
-                toast.id = 'toast';
-                toast.className = 'toast';
-                document.body.appendChild(toast);
-            }
-            toast.textContent = message;
-            toast.classList.add('show');
-            setTimeout(() => toast.classList.remove('show'), 2000);
-        }
-
-        window.toggleSidebar = function() {
-            document.getElementById('sidebar').classList.toggle('open');
-            document.getElementById('sidebar-overlay').classList.toggle('active');
-        };
-        window.closeSidebar = function() {
-            document.getElementById('sidebar').classList.remove('open');
-            document.getElementById('sidebar-overlay').classList.remove('active');
-        };
-
-        window.toggleLangModal = function() {
-            const modal = document.getElementById('lang-modal');
-            modal.style.display = modal.style.display === 'flex' ? 'none' : 'flex';
-        };
         window.switchLanguage = async function(lang) {
             currentLang = lang;
             document.querySelectorAll('.lang-btn').forEach(btn => {
-                btn.classList.toggle('active', btn.getAttribute('data-lang') === lang);
+                btn.classList.toggle('active', btn.dataset.lang === lang);
                 btn.disabled = true;
             });
-            document.getElementById('lang-modal').style.display = 'none';
+            const langModal = document.getElementById('lang-modal');
+            if (langModal) langModal.style.display = 'none';
             await applyLanguage(lang);
             document.querySelectorAll('.lang-btn').forEach(btn => btn.disabled = false);
         };
+
         async function applyLanguage(lang) {
             const elements = Array.from(document.querySelectorAll('.i18n-translatability, .card h3, .word-text'));
             const container = document.getElementById('progress-bar-container');
@@ -526,7 +660,7 @@
             const fill = document.getElementById('progress-bar-fill');
 
             if (lang === 'ru') {
-                container.style.display = 'none';
+                if (container) container.style.display = 'none';
                 elements.forEach(el => {
                     const orig = el.getAttribute('data-original') || el.textContent.trim();
                     el.classList.remove('translating-pulse');
@@ -534,14 +668,17 @@
                 });
                 return;
             }
-            label.textContent = 'Выполняется перевод данных...';
-            container.style.display = 'block';
-            percent.textContent = '0%';
-            fill.style.width = '0%';
+
+            if (label) label.textContent = 'Выполняется перевод данных...';
+            if (container) container.style.display = 'block';
+            if (percent) percent.textContent = '0%';
+            if (fill) fill.style.width = '0%';
+
             elements.forEach(el => {
                 if (!el.getAttribute('data-original')) el.setAttribute('data-original', el.textContent.trim());
                 el.classList.add('translating-pulse');
             });
+
             let done = 0;
             for (const el of elements) {
                 const orig = el.getAttribute('data-original') || el.textContent.trim();
@@ -549,32 +686,27 @@
                 el.classList.remove('translating-pulse');
                 el.textContent = translated;
                 done++;
-                const p = Math.round((done / elements.length) * 100);
-                percent.textContent = `${p}%`;
-                fill.style.width = `${p}%`;
+                const p = Math.round((done / Math.max(1, elements.length)) * 100);
+                if (percent) percent.textContent = `${p}%`;
+                if (fill) fill.style.width = `${p}%`;
             }
-            setTimeout(() => { if (currentLang !== 'ru') container.style.display = 'none'; }, 1500);
+            setTimeout(() => { if (currentLang !== 'ru' && container) container.style.display = 'none'; }, 1500);
         }
 
+        // ========== ГОЛОСОВАНИЕ ==========
         window.handleVote = async function(postId, voteType, sectionId, context = 'card') {
             let card = null;
-            let plusBtn = null, minusBtn = null, ratingDisplay = null;
             let currentScore = 0;
 
             if (context === 'post') {
                 const ratingContainer = document.getElementById(`post-rating-${postId}`);
                 if (!ratingContainer) return;
-                plusBtn = ratingContainer.querySelector('.btn-vote-plus');
-                minusBtn = ratingContainer.querySelector('.btn-vote-minus');
-                ratingDisplay = ratingContainer.querySelector('.rating-score');
-                currentScore = parseInt(ratingDisplay.textContent.replace('+', '')) || 0;
+                const ratingDisplay = ratingContainer.querySelector('.rating-score');
+                currentScore = parseInt(ratingDisplay?.textContent?.replace('+', '')) || 0;
                 card = document.querySelector(`.section-block[data-section="${sectionId}"] .card[data-id="${postId}"]`);
             } else {
                 card = document.querySelector(`.section-block[data-section="${sectionId}"] .card[data-id="${postId}"]`);
                 if (!card) return;
-                plusBtn = card.querySelector('.btn-vote-plus');
-                minusBtn = card.querySelector('.btn-vote-minus');
-                ratingDisplay = card.querySelector('.rating-score');
                 currentScore = parseInt(card.getAttribute('data-score') || '0', 10);
             }
 
@@ -591,7 +723,7 @@
                 else { newVote = -1; delta = -1; }
             }
             const newScore = currentScore + delta;
-            
+
             const likeIconName = newVote === 1 ? 'favorite' : 'favorite_border';
             const dislikeIconName = newVote === -1 ? 'thumb_down' : 'thumb_down_alt';
 
@@ -640,9 +772,15 @@
             userVotes[voteKey] = newVote;
             saveUserVotes();
 
-            try { await updateDoc(doc(db, sectionId, postId), { rating: increment(delta) }); } catch (err) { console.warn(err); }
+            if (!db) return;
+            try {
+                await updateDoc(doc(db, sectionId, postId), { rating: increment(delta) });
+            } catch (err) {
+                pushDebugError("Vote error: " + formatErrorText(err));
+            }
         };
 
+        // ========== ВИДЕО И АУДИО ПЛЕЕРЫ ==========
         window.initCustomVideoPlayer = function(container) {
             const player = container.querySelector('.custom-video-player');
             if (!player) return;
@@ -661,7 +799,7 @@
             const progressBar = player.querySelector('.v-progress-bar');
             const progressFill = player.querySelector('.v-progress-fill');
             const timeDisplay = player.querySelector('.v-time-display');
-            
+
             const moreBtn = player.querySelector('.v-more-btn');
             const moreMenu = player.querySelector('.v-more-menu');
             const menuDownloadBtn = player.querySelector('.v-menu-download');
@@ -692,13 +830,11 @@
                 if (src && !video.src) {
                     video.src = src;
                     video.load();
-                    video.currentTime = 0.1;
                 }
             }
 
             video.addEventListener('loadedmetadata', () => {
                 isLoaded = true;
-                video.currentTime = 0.1;
                 if (timeDisplay) timeDisplay.textContent = `00:00 / ${formatTime(video.duration)}`;
             });
 
@@ -761,7 +897,7 @@
                     }, 400);
                 }
                 lastTapTime = now;
-            }, {passive: false});
+            }, { passive: false });
 
             wrapper.addEventListener('touchend', (e) => {
                 e.stopPropagation();
@@ -817,8 +953,8 @@
                 window.addEventListener('mousemove', (e) => { if (isVideoDragging) scrubVideo(e); });
                 window.addEventListener('mouseup', () => { isVideoDragging = false; });
 
-                progressBar.addEventListener('touchstart', (e) => { e.stopPropagation(); isVideoDragging = true; scrubVideo(e); }, {passive: true});
-                window.addEventListener('touchmove', (e) => { if (isVideoDragging) scrubVideo(e); }, {passive: true});
+                progressBar.addEventListener('touchstart', (e) => { e.stopPropagation(); isVideoDragging = true; scrubVideo(e); }, { passive: true });
+                window.addEventListener('touchmove', (e) => { if (isVideoDragging) scrubVideo(e); }, { passive: true });
                 window.addEventListener('touchend', () => { isVideoDragging = false; });
             }
 
@@ -876,7 +1012,6 @@
                             video.webkitEnterFullscreen();
                             return;
                         }
-
                         if (screen.orientation && screen.orientation.lock) {
                             screen.orientation.lock('landscape').catch(() => {});
                         }
@@ -886,13 +1021,12 @@
                         } else if (document.webkitExitFullscreen) {
                             await document.webkitExitFullscreen();
                         }
-
                         if (screen.orientation && screen.orientation.unlock) {
                             screen.orientation.unlock();
                         }
                     }
                 } catch (err) {
-                    console.log("Fullscreen error:", err);
+                    pushDebugError("Fullscreen error: " + formatErrorText(err));
                 }
             }
 
@@ -921,7 +1055,8 @@
                     const card = container.closest('.card');
                     const postId = player.dataset.postId || (card ? card.dataset.id : '') || currentPostId || '';
                     const postTitle = player.dataset.postTitle || (card ? card.querySelector('h3')?.textContent : 'Видео МАРКСИСТСКАЯ ИНИЦИАТИВА');
-                    const shareUrl = postId ? `${window.location.origin}/video/${postId}` : window.location.href;
+                    // Share-ссылка от домена сайта
+                    const shareUrl = postId ? buildPostUrl('video', postId) : `${SITE_BASE_URL}/`;
                     sharePost(postTitle, shareUrl);
                 });
             }
@@ -944,13 +1079,17 @@
             const progressBar = player.querySelector('.progress-bar');
             const progressFill = player.querySelector('.progress-fill');
             const timeDisplay = player.querySelector('.time-display');
-            const formatTime = (s) => { if (isNaN(s) || !isFinite(s)) return "00:00"; const m = Math.floor(s/60), sec = Math.floor(s%60); return `${m<10?'0':''}${m}:${sec<10?'0':''}${sec}`; };
-            
+            const formatTime = (s) => {
+                if (isNaN(s) || !isFinite(s)) return "00:00";
+                const m = Math.floor(s / 60), sec = Math.floor(s % 60);
+                return `${m < 10 ? '0' : ''}${m}:${sec < 10 ? '0' : ''}${sec}`;
+            };
+
             playBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
                 if (audio.paused) {
                     document.querySelectorAll('video, audio').forEach(m => { if (m !== audio) m.pause(); });
-                    audio.play();
+                    audio.play().catch(() => {});
                 } else {
                     audio.pause();
                 }
@@ -963,7 +1102,7 @@
                 timeDisplay.textContent = `${formatTime(audio.currentTime)} / ${formatTime(audio.duration)}`;
             });
             audio.addEventListener('loadedmetadata', () => { timeDisplay.textContent = `00:00 / ${formatTime(audio.duration)}`; });
-            
+
             let isDragging = false;
             function scrub(e) {
                 const rect = progressBar.getBoundingClientRect();
@@ -978,8 +1117,8 @@
             progressBar.addEventListener('mousedown', (e) => { e.stopPropagation(); isDragging = true; scrub(e); });
             window.addEventListener('mousemove', (e) => { if (isDragging) scrub(e); });
             window.addEventListener('mouseup', () => { isDragging = false; });
-            progressBar.addEventListener('touchstart', (e) => { e.stopPropagation(); isDragging = true; scrub(e); }, {passive: true});
-            window.addEventListener('touchmove', (e) => { if (isDragging) scrub(e); }, {passive: true});
+            progressBar.addEventListener('touchstart', (e) => { e.stopPropagation(); isDragging = true; scrub(e); }, { passive: true });
+            window.addEventListener('touchmove', (e) => { if (isDragging) scrub(e); }, { passive: true });
             window.addEventListener('touchend', () => { isDragging = false; });
         };
 
@@ -987,7 +1126,7 @@
             document.getElementById('selector-modal-title').textContent = title;
             selectorCallback = callback;
             const container = document.getElementById('selector-options-container');
-            container.innerHTML = options.map(opt => `<button class="selector-option-btn ${opt === currentVal ? 'active' : ''}" type="button" onclick="selectOption('${opt}')">${opt}</button>`).join('');
+            container.innerHTML = options.map(opt => `<button class="selector-option-btn ${opt === currentVal ? 'active' : ''}" type="button" onclick="selectOption('${escapeJsAttr(opt)}')">${escapeHTML(opt)}</button>`).join('');
             document.getElementById('selector-modal').style.display = 'flex';
         };
         window.selectOption = function(val) {
@@ -1024,7 +1163,10 @@
             const update = showProgressUI("Скачивание видео...");
             try {
                 const tempVideo = document.createElement('video');
-                tempVideo.crossOrigin = "anonymous"; tempVideo.src = src; tempVideo.muted = true; tempVideo.preload = "auto";
+                tempVideo.crossOrigin = "anonymous";
+                tempVideo.src = src;
+                tempVideo.muted = true;
+                tempVideo.preload = "auto";
                 await new Promise((resolve, reject) => { tempVideo.onloadeddata = resolve; tempVideo.onerror = reject; });
                 const duration = tempVideo.duration || 1;
                 const canvas = document.createElement('canvas');
@@ -1042,8 +1184,11 @@
                     const blob = new Blob(chunks, { type: 'video/webm' });
                     const url = URL.createObjectURL(blob);
                     const a = document.createElement('a');
-                    a.href = url; a.download = 'Marxist_Initiative_video.webm';
-                    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+                    a.href = url;
+                    a.download = 'Marxist_Initiative_video.webm';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
                     URL.revokeObjectURL(url);
                     hideProgressUI();
                 };
@@ -1067,15 +1212,25 @@
                 }
                 drawFrame();
             } catch (err) {
+                pushDebugError("Download error: " + formatErrorText(err));
                 const a = document.createElement('a');
-                a.href = src; a.download = 'Marxist_Initiative_video.mp4'; a.target = '_blank';
-                document.body.appendChild(a); a.click(); document.body.removeChild(a);
+                a.href = src;
+                a.download = 'Marxist_Initiative_video.mp4';
+                a.target = '_blank';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
                 hideProgressUI();
             }
         };
 
+        // ========== ЗАГРУЗКА ДАННЫХ ИЗ FIRESTORE ==========
         async function initAboutText() {
             const aboutContainer = document.getElementById("about-container");
+            if (!db) {
+                aboutContainer.innerHTML = `<div class="error-box-win95">Firestore не инициализирован.</div>`;
+                return;
+            }
             try {
                 const docSnap = await getDoc(doc(db, "about", "main_info"));
                 if (docSnap.exists() && docSnap.data().text) {
@@ -1085,20 +1240,26 @@
                 } else {
                     aboutContainer.innerHTML = `<p class="i18n-translatability" data-original="Информация пока не добавлена.">Информация пока не добавлена.</p>`;
                 }
-            } catch {
-                aboutContainer.innerHTML = `<p class="i18n-translatability" data-original="Информация пока не добавлена.">Информация пока не добавлена.</p>`;
+            } catch (err) {
+                const errText = formatErrorText(err);
+                pushDebugError("initAboutText: " + errText);
+                aboutContainer.innerHTML = `<div class="error-box-win95">Ошибка загрузки «О нас»: ${escapeHTML(errText)}</div>`;
             }
             if (currentLang !== 'ru') applyLanguage(currentLang);
         }
 
         async function initDynamicQuotes() {
             const quoteContainer = document.getElementById("quote-container");
+            if (!db) {
+                safelySetTextContent(quoteContainer, "Ошибка: Firestore не инициализирован");
+                return;
+            }
             try {
                 const querySnapshot = await getDocs(collection(db, "quotes"));
                 let loadedQuotes = [];
                 querySnapshot.forEach((docSnap) => {
                     const d = docSnap.data();
-                    if(d.text && d.author) loadedQuotes.push({ text: d.text, author: d.author });
+                    if (d.text && d.author) loadedQuotes.push({ text: d.text, author: d.author });
                 });
                 if (loadedQuotes.length > 0) {
                     const selected = loadedQuotes[Math.floor(Math.random() * loadedQuotes.length)];
@@ -1106,14 +1267,23 @@
                 } else {
                     safelySetTextContent(quoteContainer, `«Цитаты скоро появятся в админ-панели.» — МАРКСИСТСКАЯ ИНИЦИАТИВА`);
                 }
-            } catch { safelySetTextContent(quoteContainer, "«Цитаты скоро появятся в админ-панели.» — МАРКСИСТСКАЯ ИНИЦИАТИВА"); }
+            } catch (err) {
+                const errText = formatErrorText(err);
+                pushDebugError("initDynamicQuotes: " + errText);
+                safelySetTextContent(quoteContainer, `Ошибка цитат: ${errText}`);
+            }
         }
 
-        async function loadSectionData(sectionId, retryCount = 0) {
+        window.loadSectionData = async function(sectionId) {
             const container = document.getElementById(`container-${sectionId}`);
             if (!container) return;
 
             container.innerHTML = `<div class="card media-card-stable" style="grid-column: 1 / -1;"><p style="text-align:center; color:#888;">Загрузка...</p></div>`;
+
+            if (!db) {
+                container.innerHTML = `<div class="card media-card-stable" style="grid-column: 1 / -1;"><div class="error-box-win95">Firestore не инициализирован.</div></div>`;
+                return;
+            }
 
             try {
                 const q = query(collection(db, sectionId), orderBy("createdAt", "desc"));
@@ -1122,20 +1292,16 @@
                 querySnapshot.forEach((docSnap) => { docs.push({ id: docSnap.id, ...docSnap.data() }); });
                 renderSectionCards(sectionId, docs);
             } catch (err) {
-                console.warn(`Ошибка загрузки ${sectionId} (попытка ${retryCount + 1}):`, err);
-                if (retryCount < 2) {
-                    setTimeout(() => loadSectionData(sectionId, retryCount + 1), 2000);
-                } else {
-                    container.innerHTML = `
-                        <div class="card media-card-stable" style="grid-column: 1 / -1;">
-                            <p style="text-align:center; color:var(--accent-red); margin-bottom:10px;">Не удалось загрузить данные.</p>
-                            <p style="text-align:center; color:#888; font-size:0.9rem; margin-bottom:15px;">Проверьте подключение к интернету.</p>
-                            <button onclick="loadSectionData('${sectionId}')" class="win95-btn" style="display:block; margin:0 auto; padding:10px 20px;">ОБНОВИТЬ</button>
-                        </div>
-                    `;
-                }
+                const errText = formatErrorText(err);
+                pushDebugError(`loadSectionData(${sectionId}): ${errText}`);
+                container.innerHTML = `
+                    <div class="card media-card-stable" style="grid-column: 1 / -1;">
+                        <div class="error-box-win95" style="margin-bottom:14px;">Ошибка загрузки [${escapeHTML(sectionId)}]: ${escapeHTML(errText)}</div>
+                        <button type="button" onclick="loadSectionData('${escapeJsAttr(sectionId)}')" class="win95-btn" style="display:block; margin:0 auto; padding:10px 20px; width:auto;">ПОВТОРИТЬ</button>
+                    </div>
+                `;
             }
-        }
+        };
 
         function renderSectionCards(sectionId, docs) {
             const container = document.getElementById(`container-${sectionId}`);
@@ -1144,8 +1310,11 @@
                 container.innerHTML = `<div class="card media-card-stable" style="grid-column: 1 / -1;"><p style="text-align:center; color:#888;">Нет публикаций.</p></div>`;
                 return;
             }
+            const fragment = document.createDocumentFragment();
+            const wrapper = document.createElement('div');
             let html = "";
-            docs.forEach((data) => {
+
+            docs.forEach((data, idx) => {
                 const id = data.id;
                 window.registerView(sectionId, id);
                 const title = data.title || "[Без заголовка]";
@@ -1159,7 +1328,7 @@
                 const score = data.rating || 0;
                 const voteKey = `${sectionId}_${id}`;
                 const userVote = userVotes[voteKey] || 0;
-                
+
                 let dateStr = "";
                 if (data.createdAt) {
                     const dateObj = data.createdAt.toDate ? data.createdAt.toDate() : new Date(data.createdAt);
@@ -1173,103 +1342,76 @@
                 if (score > 0) { ratingScoreClass = "positive"; scoreText = `+${score}`; }
                 else if (score < 0) { ratingScoreClass = "negative"; scoreText = `${score}`; }
                 let parsedContent = window.parseContent(data.text, data.mediaUrls, data.mediaUrl);
-                
-                const cleanShareUrl = `${window.location.origin}/${sectionId}/${id}`;
-                
+
+                // Share-ссылка от домена сайта
+                const cleanShareUrl = buildPostUrl(sectionId, id);
                 const likeIconName = userVote === 1 ? 'favorite' : 'favorite_border';
                 const dislikeIconName = userVote === -1 ? 'thumb_down' : 'thumb_down_alt';
+                const animDelay = `style="animation-delay: ${Math.min(idx * 35, 210)}ms;"`;
+
+                const safeIdForJs = escapeJsAttr(id);
+                const safeSectionIdForJs = escapeJsAttr(sectionId);
+                const safeCleanShareUrlForJs = escapeJsAttr(cleanShareUrl);
+                const safeTitleForJs = escapeJsAttr(title);
 
                 const ratingModuleHtml = `
                     <div class="card-footer-inner">
                         <div class="google-plus-rating">
-                            <button class="btn-vote btn-vote-plus ${userVote === 1 ? 'voted-plus' : ''}" onclick="event.stopPropagation(); handleVote('${id}', 1, '${sectionId}', 'card')" title="Нравится"><i class="material-icons-round">${likeIconName}</i></button>
+                            <button type="button" class="btn-vote btn-vote-plus ${userVote === 1 ? 'voted-plus' : ''}" onclick="event.stopPropagation(); handleVote('${safeIdForJs}', 1, '${safeSectionIdForJs}', 'card')" title="Нравится"><i class="material-icons-round">${likeIconName}</i></button>
                             <span class="rating-score ${ratingScoreClass}">${scoreText}</span>
-                            <button class="btn-vote btn-vote-minus ${userVote === -1 ? 'voted-minus' : ''}" onclick="event.stopPropagation(); handleVote('${id}', -1, '${sectionId}', 'card')" title="Не нравится"><i class="material-icons-round">${dislikeIconName}</i></button>
+                            <button type="button" class="btn-vote btn-vote-minus ${userVote === -1 ? 'voted-minus' : ''}" onclick="event.stopPropagation(); handleVote('${safeIdForJs}', -1, '${safeSectionIdForJs}', 'card')" title="Не нравится"><i class="material-icons-round">${dislikeIconName}</i></button>
                         </div>
-                        <button class="share-btn-small" onclick="event.stopPropagation(); sharePost('${safeTitle}', '${cleanShareUrl}')" title="Поделиться">
+                        <button type="button" class="share-btn-small" onclick="event.stopPropagation(); sharePost('${safeTitleForJs}', '${safeCleanShareUrlForJs}')" title="Поделиться">
                             <i class="material-icons-round">share</i>
                         </button>
                     </div>`;
-                    
+
                 const authorSlot = safeAuthor ? `<div class="card-author i18n-translatability" data-original="${safeAuthor}">Автор: ${safeAuthor}</div>` : `<div class="card-author empty"></div>`;
                 const dateSlot = dateStr ? `<div class="card-date"><i class="material-icons-round">calendar_today</i> ${dateStr}</div>` : '';
                 const timeSlot = `<div class="card-date"><i class="material-icons-round">schedule</i> ${readTime}</div>`;
                 const attachmentsHtml = (data.attachments && data.attachments.length > 0)
-                    ? `<div class="attachments-list">${data.attachments.map(a => `<a href="${a.url}" target="_blank" class="attachment-link" onclick="event.stopPropagation()"><i class="material-icons-round">attach_file</i> ${escapeHTML(a.name || 'Файл')}</a>`).join('')}</div>`
+                    ? `<div class="attachments-list">${data.attachments.map(a => `<a href="${escapeHTML(a.url)}" target="_blank" rel="noopener noreferrer" class="attachment-link" onclick="event.stopPropagation()"><i class="material-icons-round">attach_file</i> ${escapeHTML(a.name || 'Файл')}</a>`).join('')}</div>`
                     : '';
 
+                let titleBarTag = "ITEM.DAT";
+                let mediaPart = safeMediaUrl ? `<img src="${safeMediaUrl}" class="inline-post-img" style="max-height:220px; margin-bottom:15px;" loading="lazy">` : '';
+                let bookBtnPart = '';
+
                 if (sectionId === "video") {
-                    html += `
-                        <div class="card media-card media-card-stable card-appear" data-id="${id}" data-score="${score}" data-author="${safeAuthor}" data-title="${safeTitle}" onclick="openPostPage('${sectionId}', '${id}')">
-                            <div class="win95-titlebar"><span>VIDEO.AVI</span><span>[X]</span></div>
-                            <h3 class="media-title-center i18n-translatability" data-original="${safeTitle}">${safeTitle}</h3>
-                            <div class="card-meta">
-                                ${authorSlot}
-                                ${dateSlot}
-                                ${timeSlot}
-                            </div>
-                            <div class="scroll-content" style="width: 100%;">
-                                ${safeMediaUrl ? createVideoPlayerHTML(safeMediaUrl, id, title) : ''}
-                                ${parsedContent}
-                                ${attachmentsHtml}
-                            </div>
-                            <div class="card-footer-bar">${ratingModuleHtml}</div>
-                        </div>`;
+                    titleBarTag = "VIDEO.AVI";
+                    mediaPart = safeMediaUrl ? createVideoPlayerHTML(safeMediaUrl, id, title) : '';
                 } else if (sectionId === "music") {
-                    html += `
-                        <div class="card media-card media-card-stable card-appear" data-id="${id}" data-score="${score}" data-author="${safeAuthor}" data-title="${safeTitle}" onclick="openPostPage('${sectionId}', '${id}')">
-                            <div class="win95-titlebar"><span>TRACK.WAV</span><span>[X]</span></div>
-                            <h3 class="media-title-center i18n-translatability" data-original="${safeTitle}">${safeTitle}</h3>
-                            <div class="card-meta">
-                                ${authorSlot}
-                                ${dateSlot}
-                                ${timeSlot}
-                            </div>
-                            <div class="scroll-content" style="width: 100%;">
-                                ${safeMediaUrl ? createAudioPlayerHTML(safeMediaUrl) : ''}
-                                ${parsedContent}
-                                ${attachmentsHtml}
-                            </div>
-                            <div class="card-footer-bar">${ratingModuleHtml}</div>
-                        </div>`;
+                    titleBarTag = "TRACK.WAV";
+                    mediaPart = safeMediaUrl ? createAudioPlayerHTML(safeMediaUrl) : '';
                 } else if (sectionId === "books") {
-                    html += `
-                        <div class="card media-card-stable card-appear" data-id="${id}" data-score="${score}" data-author="${safeAuthor}" data-title="${safeTitle}" onclick="openPostPage('${sectionId}', '${id}')">
-                            <div class="win95-titlebar"><span>BOOK.TXT</span><span>[X]</span></div>
-                            <h3 class="i18n-translatability" data-original="${safeTitle}">${safeTitle}</h3>
-                            <div class="card-meta">
-                                ${authorSlot}
-                                ${dateSlot}
-                                ${timeSlot}
-                            </div>
-                            <div class="scroll-content">
-                                ${safeMediaUrl ? `<img src="${safeMediaUrl}" class="inline-post-img" style="max-height:220px; margin-bottom:15px;">` : ''}
-                                ${parsedContent}
-                                ${safeFileUrl ? `<a href="${safeFileUrl}" target="_blank" class="btn-book" onclick="event.stopPropagation()">Скачать книгу</a>` : ''}
-                                ${attachmentsHtml}
-                            </div>
-                            <div class="card-footer-bar">${ratingModuleHtml}</div>
-                        </div>`;
-                } else {
-                    html += `
-                        <div class="card media-card-stable card-appear" data-id="${id}" data-score="${score}" data-author="${safeAuthor}" data-title="${safeTitle}" onclick="openPostPage('${sectionId}', '${id}')">
-                            <div class="win95-titlebar"><span>ITEM.DAT</span><span>[X]</span></div>
-                            <h3 class="i18n-translatability" data-original="${safeTitle}">${safeTitle}</h3>
-                            <div class="card-meta">
-                                ${authorSlot}
-                                ${dateSlot}
-                                ${timeSlot}
-                            </div>
-                            <div class="scroll-content">
-                                ${safeMediaUrl ? `<img src="${safeMediaUrl}" class="inline-post-img" style="max-height:220px; margin-bottom:15px;">` : ''}
-                                ${parsedContent}
-                                ${attachmentsHtml}
-                            </div>
-                            <div class="card-footer-bar">${ratingModuleHtml}</div>
-                        </div>`;
+                    titleBarTag = "BOOK.TXT";
+                    bookBtnPart = safeFileUrl ? `<a href="${safeFileUrl}" target="_blank" rel="noopener noreferrer" class="btn-book" onclick="event.stopPropagation()">Скачать книгу</a>` : '';
                 }
+
+                html += `
+                    <div class="card media-card media-card-stable card-appear" ${animDelay} data-id="${safeIdForJs}" data-score="${score}" data-author="${safeAuthor}" data-title="${safeTitle}" onclick="openPostPage('${safeSectionIdForJs}', '${safeIdForJs}')">
+                        <div class="win95-titlebar"><span>${titleBarTag}</span><span>[X]</span></div>
+                        <h3 class="i18n-translatability" data-original="${safeTitle}">${safeTitle}</h3>
+                        <div class="card-meta">
+                            ${authorSlot}
+                            ${dateSlot}
+                            ${timeSlot}
+                        </div>
+                        <div class="scroll-content" style="width: 100%;">
+                            ${mediaPart}
+                            ${parsedContent}
+                            ${bookBtnPart}
+                            ${attachmentsHtml}
+                        </div>
+                        <div class="card-footer-bar">${ratingModuleHtml}</div>
+                    </div>`;
             });
-            container.innerHTML = html;
+
+            wrapper.innerHTML = html;
+            while (wrapper.firstChild) fragment.appendChild(wrapper.firstChild);
+            container.innerHTML = "";
+            container.appendChild(fragment);
+
             if (sectionId === "music") container.querySelectorAll('.card').forEach(card => window.initCustomAudioPlayer(card));
             else if (sectionId === "video") container.querySelectorAll('.card').forEach(card => window.initCustomVideoPlayer(card));
             if (currentLang !== 'ru') applyLanguage(currentLang);
@@ -1277,36 +1419,54 @@
 
         window.registerView = async function(collectionName, docId) {
             const key = `${collectionName}_${docId}`;
-            if (viewedPosts.has(key)) return;
+            if (viewedPosts.has(key) || !db) return;
             viewedPosts.add(key);
-            try { await updateDoc(doc(db, collectionName, docId), { views: increment(1) }); } catch(e) {}
+            try {
+                await updateDoc(doc(db, collectionName, docId), { views: increment(1) });
+            } catch (e) {
+                pushDebugError("View increment: " + formatErrorText(e));
+            }
         };
 
         window.addEventListener('DOMContentLoaded', () => {
+            renderDebugConsole();
             initAboutText();
             initDynamicQuotes();
             const sections = ['posts', 'articles', 'photo', 'video', 'music', 'books'];
-            sections.forEach(id => loadSectionData(id));
-            switchTab('posts');
-            initCosmicBackground();
+
+            // Сначала разбираем deep-link, чтобы switchTab не перебил скрытие главной
+            let deepLinkCol = null;
+            let deepLinkId = null;
 
             const pathParts = window.location.pathname.split('/').filter(Boolean);
             if (pathParts.length >= 2) {
                 const col = pathParts[0];
                 const id = pathParts[1];
-                if (col === 'about') {
+                if (['posts', 'articles', 'photo', 'video', 'music', 'books'].includes(col)) {
+                    deepLinkCol = col;
+                    deepLinkId = id;
+                } else if (col === 'about') {
                     switchTab('about');
-                } else if (['posts', 'articles', 'photo', 'video', 'music', 'books'].includes(col)) {
-                    openPostPage(col, id);
                 }
             } else {
                 const urlParams = new URLSearchParams(window.location.search);
                 const id = urlParams.get('id');
                 const col = urlParams.get('collection');
                 if (id && col) {
-                    openPostPage(col, id);
+                    deepLinkCol = col;
+                    deepLinkId = id;
                 }
             }
+
+            sections.forEach(id => loadSectionData(id));
+
+            if (deepLinkCol && deepLinkId) {
+                openPostPage(deepLinkCol, deepLinkId);
+            } else {
+                switchTab('posts');
+            }
+
+            initCosmicBackground();
         });
 
         function initCosmicBackground() {
@@ -1315,9 +1475,16 @@
             const ctx = canvas.getContext('2d', { alpha: false });
             let width = canvas.width = window.innerWidth;
             let height = canvas.height = window.innerHeight;
-            window.addEventListener('resize', () => { width = canvas.width = window.innerWidth; height = canvas.height = window.innerHeight; });
+            let resizeTimer = null;
+            window.addEventListener('resize', () => {
+                clearTimeout(resizeTimer);
+                resizeTimer = setTimeout(() => {
+                    width = canvas.width = window.innerWidth;
+                    height = canvas.height = window.innerHeight;
+                }, 120);
+            });
             const stars = [];
-            const numStars = 65;
+            const numStars = 56;
             const gridSize = 4;
             for (let i = 0; i < numStars; i++) {
                 stars.push({
@@ -1325,21 +1492,26 @@
                     y: Math.floor((Math.random() * height) / gridSize) * gridSize,
                     size: (Math.floor(Math.random() * 2) + 1) * gridSize,
                     alpha: Math.random(),
-                    speed: Math.random() * 0.012 + 0.004
+                    speed: (Math.random() * 0.01 + 0.004) * (Math.random() > 0.5 ? 1 : -1)
                 });
             }
-            function draw() {
+            let lastFrameTime = 0;
+            const frameInterval = 1000 / 30;
+            function draw(now) {
+                requestAnimationFrame(draw);
+                if (now - lastFrameTime < frameInterval) return;
+                lastFrameTime = now;
                 ctx.fillStyle = '#0c0e12';
                 ctx.fillRect(0, 0, width, height);
                 stars.forEach(s => {
                     s.alpha += s.speed;
-                    if (s.alpha > 1 || s.alpha < 0.15) s.speed = -s.speed;
-                    ctx.fillStyle = `rgba(255, 42, 42, ${Math.min(0.85, Math.abs(s.alpha))})`;
+                    if (s.alpha >= 1) { s.alpha = 1; s.speed = -Math.abs(s.speed); }
+                    else if (s.alpha <= 0.15) { s.alpha = 0.15; s.speed = Math.abs(s.speed); }
+                    ctx.fillStyle = `rgba(255, 42, 42, ${Math.min(0.85, s.alpha)})`;
                     ctx.fillRect(s.x, s.y, s.size, s.size);
                 });
-                requestAnimationFrame(draw);
             }
-            draw();
+            requestAnimationFrame(draw);
         }
     </script>
 
@@ -1385,15 +1557,13 @@
 
         img { image-rendering: pixelated; }
 
-        .material-icons-round {
-            color: var(--accent-red);
-        }
+        .material-icons-round { color: var(--accent-red); }
 
         .win95-titlebar {
             background: linear-gradient(90deg, #4a0b0b 0%, #1c2026 100%);
             color: var(--accent-red-bright);
             font-family: 'Silkscreen', monospace;
-            font-size: 0.72rem;
+            font-size: 0.7rem;
             padding: 4px 8px;
             margin-bottom: 12px;
             display: flex;
@@ -1401,6 +1571,20 @@
             justify-content: space-between;
             border: 1px solid var(--win95-hi);
             letter-spacing: 0.5px;
+        }
+
+        .error-box-win95 {
+            background: #240c10;
+            border-top: 2px solid var(--accent-red-bright);
+            border-left: 2px solid var(--accent-red-bright);
+            border-right: 2px solid var(--win95-lo);
+            border-bottom: 2px solid var(--win95-lo);
+            color: #ffb4b4;
+            padding: 12px 14px;
+            font-family: 'VT323', monospace;
+            font-size: 1.15rem;
+            word-break: break-word;
+            text-align: left;
         }
 
         #space-canvas {
@@ -1426,15 +1610,15 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 0 14px;
+            padding: 0 12px;
             z-index: 1000;
-            gap: 10px;
+            gap: 8px;
         }
 
         .header-left {
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
             min-width: 0;
             flex-shrink: 1;
         }
@@ -1450,8 +1634,8 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            width: 38px;
-            height: 38px;
+            width: 36px;
+            height: 36px;
             flex-shrink: 0;
         }
         .icon-menu-btn:hover .material-icons-round { color: var(--accent-red-bright); }
@@ -1465,15 +1649,15 @@
         .brand-logo {
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
             text-decoration: none;
             cursor: pointer;
             min-width: 0;
         }
 
         .brand-logo-img {
-            width: 34px;
-            height: 34px;
+            width: 32px;
+            height: 32px;
             object-fit: contain;
             flex-shrink: 0;
             border: 1px solid var(--win95-hi);
@@ -1483,14 +1667,12 @@
 
         .brand-title {
             font-family: 'Silkscreen', monospace;
-            font-size: 0.92rem;
+            font-size: 0.88rem;
             color: var(--accent-red);
-            letter-spacing: 0.5px;
+            letter-spacing: 0.4px;
             text-transform: uppercase;
             text-shadow: 2px 2px 0px #000;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            line-height: 1.15;
         }
 
         .header-right { display: flex; align-items: center; flex-shrink: 0; }
@@ -1505,10 +1687,10 @@
             border-left: 2px solid var(--win95-hi);
             border-right: 2px solid var(--win95-lo);
             border-bottom: 2px solid var(--win95-lo);
-            padding: 6px 12px;
+            padding: 6px 10px;
             font-family: 'Silkscreen', monospace;
             font-weight: 700;
-            font-size: 0.72rem;
+            font-size: 0.7rem;
             cursor: pointer;
             text-transform: uppercase;
             white-space: nowrap;
@@ -1531,7 +1713,7 @@
             z-index: 1050;
             opacity: 0;
             pointer-events: none;
-            transition: opacity 0.2s ease;
+            transition: opacity 0.18s steps(4);
         }
         .sidebar-overlay.active { opacity: 1; pointer-events: auto; }
 
@@ -1547,7 +1729,8 @@
             z-index: 1100;
             display: flex;
             flex-direction: column;
-            transition: left 0.2s steps(6);
+            transition: left 0.18s steps(5);
+            will-change: left;
         }
         .sidebar.open { left: 0; }
 
@@ -1673,7 +1856,7 @@
             position: relative;
             z-index: 10;
             margin-top: 62px;
-            padding: 28px 18px 50px 18px;
+            padding: 24px 16px 40px 16px;
             max-width: 1240px;
             margin-left: auto;
             margin-right: auto;
@@ -1686,20 +1869,21 @@
             border-right: 2px solid var(--win95-lo);
             border-bottom: 2px solid var(--win95-lo);
             box-shadow: 3px 3px 0 #000;
-            padding: 18px 20px;
-            margin-bottom: 24px;
+            padding: 16px 18px;
+            margin-bottom: 20px;
             text-align: center;
             color: var(--accent-red-bright);
             font-family: 'VT323', monospace;
-            font-size: 1.35rem;
-            line-height: 1.4;
+            font-size: 1.3rem;
+            line-height: 1.35;
+            overflow-wrap: anywhere;
         }
 
         .top-nav-tabs {
             display: flex;
             flex-wrap: wrap;
             gap: 6px;
-            margin-bottom: 24px;
+            margin-bottom: 22px;
             padding: 8px;
             background: var(--win95-dark);
             border-top: 2px solid var(--win95-hi);
@@ -1716,11 +1900,12 @@
             border-left: 2px solid var(--win95-hi);
             border-right: 2px solid var(--win95-lo);
             border-bottom: 2px solid var(--win95-lo);
-            padding: 8px 14px;
+            padding: 8px 13px;
             font-family: 'Silkscreen', monospace;
-            font-size: 0.75rem;
+            font-size: 0.72rem;
             cursor: pointer;
             text-transform: uppercase;
+            transition: background-color 0.12s steps(2), color 0.12s steps(2);
         }
         .nav-tab-btn:hover { color: var(--accent-red-bright); }
         .nav-tab-btn.active {
@@ -1733,13 +1918,18 @@
         }
 
         .main-section { display: none; }
-        .main-section.active-anim { animation: fadeIn 0.25s steps(4); }
-        .section-block { margin-bottom: 50px; scroll-margin-top: 80px; }
-        .section-header-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; flex-wrap: wrap; gap: 12px; }
+        .tab-enter { animation: win95SnapIn 0.2s steps(4) both; }
+        @keyframes win95SnapIn {
+            0% { opacity: 0; transform: translateY(8px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+
+        .section-block { margin-bottom: 44px; scroll-margin-top: 80px; }
+        .section-header-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 12px; }
 
         .section-title {
             font-family: 'Silkscreen', monospace;
-            font-size: 1.45rem;
+            font-size: 1.35rem;
             color: var(--accent-red);
             text-transform: uppercase;
             letter-spacing: 1px;
@@ -1750,7 +1940,7 @@
             display: flex;
             align-items: center;
             gap: 8px;
-            margin-bottom: 20px;
+            margin-bottom: 18px;
             width: 100%;
         }
 
@@ -1764,7 +1954,7 @@
             border-right: 2px solid var(--win95-hi);
             border-bottom: 2px solid var(--win95-hi);
             color: var(--text-main);
-            padding: 10px 14px 10px 38px;
+            padding: 9px 14px 9px 38px;
             font-family: 'VT323', monospace;
             font-size: 1.2rem;
         }
@@ -1809,12 +1999,12 @@
             border-right: 2px solid var(--win95-lo);
             border-bottom: 2px solid var(--win95-lo);
             box-shadow: 3px 3px 0 #000;
-            padding: 24px;
+            padding: 22px;
         }
         .about-box p {
             font-size: 1.25rem;
             color: var(--text-main);
-            margin-bottom: 16px;
+            margin-bottom: 14px;
             line-height: 1.5;
             white-space: pre-wrap;
             overflow-wrap: anywhere;
@@ -1824,7 +2014,7 @@
         .grid-display {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(335px, 1fr));
-            gap: 20px;
+            gap: 18px;
             align-items: start;
         }
 
@@ -1835,7 +2025,7 @@
             border-right: 2px solid var(--win95-lo);
             border-bottom: 2px solid var(--win95-lo);
             box-shadow: 3px 3px 0px #000;
-            padding: 16px;
+            padding: 15px;
             display: flex;
             flex-direction: column;
             position: relative;
@@ -1843,13 +2033,18 @@
             text-decoration: none;
             color: inherit;
             min-width: 0;
+            will-change: transform, opacity;
         }
-        .card-appear { animation: slideUp 0.25s steps(4); }
+        .card-appear { animation: win95CardPop 0.22s steps(4) both; }
+        @keyframes win95CardPop {
+            0% { opacity: 0; transform: translateY(10px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
         .card:hover { border-top-color: var(--accent-red); border-left-color: var(--accent-red); }
 
         .card h3 {
             font-family: 'Silkscreen', monospace;
-            font-size: 0.98rem;
+            font-size: 0.95rem;
             text-transform: uppercase;
             margin-bottom: 10px;
             color: var(--accent-red);
@@ -1899,7 +2094,7 @@
         .card-date .material-icons-round { font-size: 14px; color: var(--accent-red); }
 
         .scroll-content {
-            max-height: 380px;
+            max-height: 360px;
             overflow-y: auto;
             flex-grow: 1;
             padding: 10px;
@@ -1911,7 +2106,7 @@
             border-right: 2px solid var(--win95-hi);
             border-bottom: 2px solid var(--win95-hi);
         }
-        .scroll-content::-webkit-scrollbar { width: 14px; background: var(--win95-dark); }
+        .scroll-content::-webkit-scrollbar { width: 12px; background: var(--win95-dark); }
         .scroll-content::-webkit-scrollbar-thumb {
             background: var(--win95-surface);
             border-top: 2px solid var(--win95-hi);
@@ -2267,7 +2462,7 @@
         .modal-card h4 {
             font-family: 'Silkscreen', monospace;
             color: var(--accent-red-bright);
-            font-size: 0.95rem;
+            font-size: 0.92rem;
             text-transform: uppercase;
             margin-bottom: 16px;
             background: linear-gradient(90deg, #4a0b0b 0%, #1c2026 100%);
@@ -2394,21 +2589,101 @@
             border-bottom: 2px solid var(--win95-lo);
         }
 
-        footer {
-            background: var(--win95-dark);
-            border-top: 2px solid var(--win95-hi);
-            box-shadow: inset 0 2px 0 var(--win95-lo);
-            padding: 20px 18px;
-            text-align: center;
+        footer.site-footer {
             position: relative;
             z-index: 10;
+            max-width: 1240px;
+            margin: 0 auto 24px auto;
+            padding: 0 16px;
+        }
+
+        .footer-window {
+            background: var(--win95-dark);
+            border-top: 2px solid var(--win95-hi);
+            border-left: 2px solid var(--win95-hi);
+            border-right: 2px solid var(--win95-lo);
+            border-bottom: 2px solid var(--win95-lo);
+            box-shadow: 3px 3px 0 #000;
+            padding: 8px 12px 12px 12px;
+        }
+
+        .footer-body {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
         }
 
         .footer-copyright {
             color: var(--text-muted);
             font-family: 'Silkscreen', monospace;
-            font-size: 0.72rem;
-            letter-spacing: 0.5px;
+            font-size: 0.68rem;
+            letter-spacing: 0.4px;
+            line-height: 1.4;
+        }
+
+        .debug-toggle-btn {
+            background: var(--win95-surface);
+            color: var(--text-muted);
+            border-top: 1px solid var(--win95-hi);
+            border-left: 1px solid var(--win95-hi);
+            border-right: 1px solid var(--win95-lo);
+            border-bottom: 1px solid var(--win95-lo);
+            padding: 4px 8px;
+            font-family: 'Silkscreen', monospace;
+            font-size: 0.62rem;
+            cursor: pointer;
+            text-transform: uppercase;
+        }
+        .debug-toggle-btn:hover { color: var(--accent-red-bright); }
+
+        #debug-console-panel {
+            display: none;
+            margin-top: 10px;
+            background: var(--win95-recessed);
+            border-top: 2px solid var(--win95-lo);
+            border-left: 2px solid var(--win95-lo);
+            border-right: 2px solid var(--win95-hi);
+            border-bottom: 2px solid var(--win95-hi);
+            padding: 8px 10px;
+        }
+        #debug-console-panel.open { display: block; }
+        .footer-window.has-errors .debug-toggle-btn {
+            color: #fff;
+            background: var(--accent-red-dark);
+        }
+
+        .debug-console-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 6px;
+            font-family: 'Silkscreen', monospace;
+            font-size: 0.64rem;
+            color: var(--accent-red-bright);
+        }
+        .debug-clear-btn {
+            background: var(--win95-surface);
+            color: #fff;
+            border: 1px solid var(--win95-hi);
+            padding: 2px 6px;
+            font-family: 'Silkscreen', monospace;
+            font-size: 0.6rem;
+            cursor: pointer;
+        }
+        .debug-log-line {
+            font-family: 'VT323', monospace;
+            font-size: 1.05rem;
+            color: #ff9e9e;
+            border-bottom: 1px solid #1f242c;
+            padding: 2px 0;
+            word-break: break-word;
+        }
+        .debug-log-empty {
+            font-family: 'VT323', monospace;
+            font-size: 1.05rem;
+            color: var(--text-muted);
         }
 
         #post-page {
@@ -2416,13 +2691,13 @@
             position: relative;
             z-index: 10;
             margin-top: 62px;
-            padding: 28px 18px 50px 18px;
+            padding: 24px 16px 40px 16px;
             max-width: 920px;
             margin-left: auto;
             margin-right: auto;
         }
         .post-page-container { display: flex; flex-direction: column; gap: 16px; }
-        .post-page-container.slide-up { animation: slideUp 0.25s steps(4); }
+        .post-page-container.slide-up { animation: win95CardPop 0.22s steps(4) both; }
 
         .back-btn {
             background: var(--win95-surface);
@@ -2449,7 +2724,7 @@
             border-right: 2px solid var(--win95-lo);
             border-bottom: 2px solid var(--win95-lo);
             box-shadow: 4px 4px 0 #000;
-            padding: 22px;
+            padding: 20px;
             display: flex;
             flex-direction: column;
             min-width: 0;
@@ -2457,7 +2732,7 @@
 
         .post-page-title {
             font-family: 'Silkscreen', monospace;
-            font-size: 1.45rem;
+            font-size: 1.35rem;
             text-transform: uppercase;
             color: var(--accent-red);
             margin-bottom: 16px;
@@ -2524,8 +2799,6 @@
         }
         .share-btn:hover { color: var(--accent-red-bright); }
 
-        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
-        @keyframes slideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
 
         .loader-container {
@@ -2562,24 +2835,27 @@
             font-size: 0.75rem;
             z-index: 9999;
             opacity: 0;
-            transition: transform 0.2s steps(4), opacity 0.2s steps(4);
+            transition: transform 0.16s steps(4), opacity 0.16s steps(4);
             pointer-events: none;
         }
         .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
 
         @media (max-width: 768px) {
-            .brand-title { font-size: 0.72rem; }
-            .main-wrapper { padding: 18px 10px 36px 10px; }
-            .grid-display { grid-template-columns: 1fr; }
-            .about-box { padding: 16px; }
-            .card { padding: 14px; }
-            .section-title { font-size: 1.15rem; }
+            .brand-title { font-size: 0.56rem; letter-spacing: 0; }
+            .header-profile-btn { padding: 5px 8px; font-size: 0.62rem; gap: 4px; }
+            .main-wrapper { padding: 16px 10px 30px 10px; }
+            .grid-display { grid-template-columns: 1fr; gap: 14px; }
+            .about-box { padding: 14px; }
+            .card { padding: 13px; }
+            .section-title { font-size: 1.1rem; }
             .search-row { flex-wrap: wrap; }
             .search-input-wrapper { flex-basis: 100%; }
             .filter-btn { width: 100%; }
-            .post-page-card { padding: 16px; }
-            .post-page-title { font-size: 1.15rem; }
-            #post-page { padding: 18px 10px 36px 10px; }
+            .post-page-card { padding: 14px; }
+            .post-page-title { font-size: 1.1rem; }
+            #post-page { padding: 16px 10px 30px 10px; }
+            footer.site-footer { padding: 0 10px; margin-bottom: 16px; }
+            .footer-copyright { font-size: 0.62rem; }
         }
     </style>
 </head>
@@ -2589,16 +2865,16 @@
 
 <header class="orbit-header">
     <div class="header-left">
-        <button class="icon-menu-btn" onclick="toggleSidebar()" title="Меню сайта">
+        <button type="button" class="icon-menu-btn" onclick="toggleSidebar()" title="Меню сайта">
             <i class="material-icons-round">menu</i>
         </button>
         <div class="brand-logo" onclick="switchTab('posts')">
             <img class="brand-logo-img" src="https://res.cloudinary.com/skz6q5pl/image/upload/v1796658320/z5omz0p8c1xmp7vxexez.png" alt="Логотип" onerror="this.style.display='none'">
-            <span class="brand-title">МАРКСИСТСКАЯ ИНИЦИАТИВА</span>
+            <span class="brand-title">МАРКСИСТСКАЯ<br>ИНИЦИАТИВА</span>
         </div>
     </div>
     <div class="header-right">
-        <button class="header-profile-btn" onclick="openAuthModal()">
+        <button type="button" class="header-profile-btn" onclick="openAuthModal()">
             <i class="material-icons-round">account_circle</i>
             <span id="header-profile-text">Войти</span>
         </button>
@@ -2625,16 +2901,16 @@
         <div style="padding: 8px 6px; position: relative;">
             <div style="font-family:'Silkscreen', monospace; font-size: 0.68rem; color: var(--text-muted); margin-bottom: 8px; text-transform: uppercase;">Язык интерфейса:</div>
             <div class="lang-switch-box">
-                <button class="lang-btn active" data-lang="ru" onclick="switchLanguage('ru')">RU</button>
-                <button class="lang-btn" data-lang="en" onclick="switchLanguage('en')">EN</button>
-                <button class="lang-more-btn" onclick="toggleLangModal()">+ Ещё</button>
+                <button type="button" class="lang-btn active" data-lang="ru" onclick="switchLanguage('ru')">RU</button>
+                <button type="button" class="lang-btn" data-lang="en" onclick="switchLanguage('en')">EN</button>
+                <button type="button" class="lang-more-btn" onclick="toggleLangModal()">+ Ещё</button>
                 <div class="lang-modal" id="lang-modal">
-                    <button class="lang-btn" data-lang="de" onclick="switchLanguage('de')">DE</button>
-                    <button class="lang-btn" data-lang="fr" onclick="switchLanguage('fr')">FR</button>
-                    <button class="lang-btn" data-lang="es" onclick="switchLanguage('es')">ES</button>
-                    <button class="lang-btn" data-lang="uk" onclick="switchLanguage('uk')">UK</button>
-                    <button class="lang-btn" data-lang="be" onclick="switchLanguage('be')">BE</button>
-                    <button class="lang-btn" data-lang="kk" onclick="switchLanguage('kk')">KK</button>
+                    <button type="button" class="lang-btn" data-lang="de" onclick="switchLanguage('de')">DE</button>
+                    <button type="button" class="lang-btn" data-lang="fr" onclick="switchLanguage('fr')">FR</button>
+                    <button type="button" class="lang-btn" data-lang="es" onclick="switchLanguage('es')">ES</button>
+                    <button type="button" class="lang-btn" data-lang="uk" onclick="switchLanguage('uk')">UK</button>
+                    <button type="button" class="lang-btn" data-lang="be" onclick="switchLanguage('be')">BE</button>
+                    <button type="button" class="lang-btn" data-lang="kk" onclick="switchLanguage('kk')">KK</button>
                 </div>
             </div>
         </div>
@@ -2645,12 +2921,12 @@
     <div class="quote-banner i18n-translatability" id="quote-container">«Загрузка цитаты...»</div>
 
     <div class="top-nav-tabs">
-        <button class="nav-tab-btn active" data-tab="posts" onclick="switchTab('posts')">Посты</button>
-        <button class="nav-tab-btn" data-tab="articles" onclick="switchTab('articles')">Статьи</button>
-        <button class="nav-tab-btn" data-tab="photo" onclick="switchTab('photo')">Фотогалерея</button>
-        <button class="nav-tab-btn" data-tab="video" onclick="switchTab('video')">Видеоархив</button>
-        <button class="nav-tab-btn" data-tab="music" onclick="switchTab('music')">Музыка</button>
-        <button class="nav-tab-btn" data-tab="books" onclick="switchTab('books')">Библиотека</button>
+        <button type="button" class="nav-tab-btn active" data-tab="posts" onclick="switchTab('posts')">Посты</button>
+        <button type="button" class="nav-tab-btn" data-tab="articles" onclick="switchTab('articles')">Статьи</button>
+        <button type="button" class="nav-tab-btn" data-tab="photo" onclick="switchTab('photo')">Фотогалерея</button>
+        <button type="button" class="nav-tab-btn" data-tab="video" onclick="switchTab('video')">Видеоархив</button>
+        <button type="button" class="nav-tab-btn" data-tab="music" onclick="switchTab('music')">Музыка</button>
+        <button type="button" class="nav-tab-btn" data-tab="books" onclick="switchTab('books')">Библиотека</button>
     </div>
 
     <div id="progress-bar-container" style="display:none; background:var(--win95-dark); border-top:2px solid var(--win95-hi); border-left:2px solid var(--win95-hi); border-right:2px solid var(--win95-lo); border-bottom:2px solid var(--win95-lo); padding:10px 14px; margin-bottom:20px;">
@@ -2670,45 +2946,38 @@
         </div>
     </section>
 
-    <!-- Секция: Посты -->
     <section id="section-posts" class="main-section section-block" data-section="posts">
-        <div class="section-header-row">
-            <h2 class="section-title">ПОСТЫ</h2>
-        </div>
+        <div class="section-header-row"><h2 class="section-title">ПОСТЫ</h2></div>
         <div class="search-row">
             <div class="search-input-wrapper">
                 <i class="material-icons-round search-icon">search</i>
                 <input type="text" id="search-input-posts" class="author-search-input" placeholder="Поиск..." oninput="applySearchAndFilter('posts')">
             </div>
-            <button class="filter-btn" onclick="openFilterModal()" title="Фильтры">
+            <button type="button" class="filter-btn" onclick="openFilterModal()" title="Фильтры">
                 <i class="material-icons-round">tune</i>
             </button>
         </div>
         <div id="container-posts" class="grid-display">
-            <div class="card media-card-stable"><p style="text-align:center; color:#888;">Загрузка...</p></div>
+            <div class="card media-card-stable" style="grid-column: 1 / -1;"><p style="text-align:center; color:#888;">Загрузка...</p></div>
         </div>
     </section>
 
-    <!-- Секция: Статьи -->
     <section id="section-articles" class="main-section section-block" data-section="articles">
-        <div class="section-header-row">
-            <h2 class="section-title">СТАТЬИ</h2>
-        </div>
+        <div class="section-header-row"><h2 class="section-title">СТАТЬИ</h2></div>
         <div class="search-row">
             <div class="search-input-wrapper">
                 <i class="material-icons-round search-icon">search</i>
                 <input type="text" id="search-input-articles" class="author-search-input" placeholder="Поиск..." oninput="applySearchAndFilter('articles')">
             </div>
-            <button class="filter-btn" onclick="openFilterModal()" title="Фильтры">
+            <button type="button" class="filter-btn" onclick="openFilterModal()" title="Фильтры">
                 <i class="material-icons-round">tune</i>
             </button>
         </div>
         <div id="container-articles" class="grid-display">
-            <div class="card media-card-stable"><p style="text-align:center; color:#888;">Загрузка...</p></div>
+            <div class="card media-card-stable" style="grid-column: 1 / -1;"><p style="text-align:center; color:#888;">Загрузка...</p></div>
         </div>
     </section>
 
-    <!-- Секция: Фотогалерея -->
     <section id="section-photo" class="main-section section-block" data-section="photo">
         <div class="section-header-row"><h2 class="section-title">ФОТОГАЛЕРЕЯ</h2></div>
         <div class="search-row">
@@ -2716,16 +2985,15 @@
                 <i class="material-icons-round search-icon">search</i>
                 <input type="text" id="search-input-photo" class="author-search-input" placeholder="Поиск..." oninput="applySearchAndFilter('photo')">
             </div>
-            <button class="filter-btn" onclick="openFilterModal()" title="Фильтры">
+            <button type="button" class="filter-btn" onclick="openFilterModal()" title="Фильтры">
                 <i class="material-icons-round">tune</i>
             </button>
         </div>
         <div id="container-photo" class="grid-display">
-            <div class="card media-card-stable"><p style="text-align:center; color:#888;">Загрузка...</p></div>
+            <div class="card media-card-stable" style="grid-column: 1 / -1;"><p style="text-align:center; color:#888;">Загрузка...</p></div>
         </div>
     </section>
 
-    <!-- Секция: Видеоархив -->
     <section id="section-video" class="main-section section-block" data-section="video">
         <div class="section-header-row"><h2 class="section-title">ВИДЕОАРХИВ</h2></div>
         <div class="search-row">
@@ -2733,16 +3001,15 @@
                 <i class="material-icons-round search-icon">search</i>
                 <input type="text" id="search-input-video" class="author-search-input" placeholder="Поиск..." oninput="applySearchAndFilter('video')">
             </div>
-            <button class="filter-btn" onclick="openFilterModal()" title="Фильтры">
+            <button type="button" class="filter-btn" onclick="openFilterModal()" title="Фильтры">
                 <i class="material-icons-round">tune</i>
             </button>
         </div>
         <div id="container-video" class="grid-display">
-            <div class="card media-card-stable"><p style="text-align:center; color:#888;">Загрузка...</p></div>
+            <div class="card media-card-stable" style="grid-column: 1 / -1;"><p style="text-align:center; color:#888;">Загрузка...</p></div>
         </div>
     </section>
 
-    <!-- Секция: Музыка -->
     <section id="section-music" class="main-section section-block" data-section="music">
         <div class="section-header-row"><h2 class="section-title">МУЗЫКАЛЬНЫЙ АРХИВ</h2></div>
         <div class="search-row">
@@ -2750,16 +3017,15 @@
                 <i class="material-icons-round search-icon">search</i>
                 <input type="text" id="search-input-music" class="author-search-input" placeholder="Поиск..." oninput="applySearchAndFilter('music')">
             </div>
-            <button class="filter-btn" onclick="openFilterModal()" title="Фильтры">
+            <button type="button" class="filter-btn" onclick="openFilterModal()" title="Фильтры">
                 <i class="material-icons-round">tune</i>
             </button>
         </div>
         <div id="container-music" class="grid-display">
-            <div class="card media-card-stable"><p style="text-align:center; color:#888;">Загрузка...</p></div>
+            <div class="card media-card-stable" style="grid-column: 1 / -1;"><p style="text-align:center; color:#888;">Загрузка...</p></div>
         </div>
     </section>
 
-    <!-- Секция: Библиотека -->
     <section id="section-books" class="main-section section-block" data-section="books">
         <div class="section-header-row"><h2 class="section-title">БИБЛИОТЕКА</h2></div>
         <div class="search-row">
@@ -2767,22 +3033,21 @@
                 <i class="material-icons-round search-icon">search</i>
                 <input type="text" id="search-input-books" class="author-search-input" placeholder="Поиск..." oninput="applySearchAndFilter('books')">
             </div>
-            <button class="filter-btn" onclick="openFilterModal()" title="Фильтры">
+            <button type="button" class="filter-btn" onclick="openFilterModal()" title="Фильтры">
                 <i class="material-icons-round">tune</i>
             </button>
         </div>
         <div id="container-books" class="grid-display">
-            <div class="card media-card-stable"><p style="text-align:center; color:#888;">Загрузка...</p></div>
+            <div class="card media-card-stable" style="grid-column: 1 / -1;"><p style="text-align:center; color:#888;">Загрузка...</p></div>
         </div>
     </section>
 </main>
 
 <div id="post-page"></div>
 
-<!-- Модальное окно Входа / Регистрации -->
 <div class="modal-overlay" id="auth-modal">
     <div class="modal-card">
-        <button onclick="closeAuthModal()" style="position: absolute; top: 22px; right: 22px; background: none; border: none; color: #fff; cursor: pointer;"><i class="material-icons-round" style="color:#fff;">close</i></button>
+        <button type="button" onclick="closeAuthModal()" style="position: absolute; top: 22px; right: 22px; background: none; border: none; color: #fff; cursor: pointer;"><i class="material-icons-round" style="color:#fff;">close</i></button>
         <h4 id="auth-modal-title">Регистрация</h4>
         <form onsubmit="handleEmailAuth(event)">
             <div class="auth-input-group"><label for="auth-email">Электронная почта</label><input type="email" id="auth-email" class="auth-input" placeholder="example@orbit.org" required></div>
@@ -2796,34 +3061,45 @@
     </div>
 </div>
 
-<!-- Модальное окно фильтров -->
 <div class="modal-overlay" id="filter-modal">
     <div class="modal-card">
         <h4>Фильтры поиска</h4>
         <div class="filter-options">
-            <button class="filter-option-btn active" data-filter="all" onclick="setFilter('all')"><i class="material-icons-round">search</i> Везде</button>
-            <button class="filter-option-btn" data-filter="title" onclick="setFilter('title')"><i class="material-icons-round">title</i> По названию</button>
-            <button class="filter-option-btn" data-filter="author" onclick="setFilter('author')"><i class="material-icons-round">person</i> По автору</button>
+            <button type="button" class="filter-option-btn active" data-filter="all" onclick="setFilter('all')"><i class="material-icons-round">search</i> Везде</button>
+            <button type="button" class="filter-option-btn" data-filter="title" onclick="setFilter('title')"><i class="material-icons-round">title</i> По названию</button>
+            <button type="button" class="filter-option-btn" data-filter="author" onclick="setFilter('author')"><i class="material-icons-round">person</i> По автору</button>
         </div>
-        <button class="btn btn-secondary" onclick="closeFilterModal()">ЗАКРЫТЬ</button>
+        <button type="button" class="btn btn-secondary" onclick="closeFilterModal()">ЗАКРЫТЬ</button>
     </div>
 </div>
 
-<!-- Модальное окно качества / скорости -->
 <div class="modal-overlay" id="selector-modal">
     <div class="modal-card">
         <h4 id="selector-modal-title">Параметр</h4>
         <div class="selector-options-grid" id="selector-options-container"></div>
         <div style="display:flex; flex-direction:column; gap:8px;">
-            <button class="btn" onclick="closeSelectorModal(true)">Готово</button>
-            <button class="btn btn-secondary" onclick="closeSelectorModal(false)">Отмена</button>
+            <button type="button" class="btn" onclick="closeSelectorModal(true)">Готово</button>
+            <button type="button" class="btn btn-secondary" onclick="closeSelectorModal(false)">Отмена</button>
         </div>
     </div>
 </div>
 
-<footer>
-    <div class="footer-copyright">
-        &copy; 2026 МАРКСИСТСКАЯ ИНИЦИАТИВА. ВСЕ ПРАВА ЗАЩИЩЕНЫ.
+<footer class="site-footer">
+    <div class="footer-window" id="footer-window">
+        <div class="win95-titlebar"><span>SYSTEM.SYS</span><span>[_][X]</span></div>
+        <div class="footer-body">
+            <div class="footer-copyright">
+                &copy; 2026 МАРКСИСТСКАЯ ИНИЦИАТИВА. ВСЕ ПРАВА ЗАЩИЩЕНЫ.
+            </div>
+            <button type="button" class="debug-toggle-btn" onclick="toggleDebugConsole()">КОНСОЛЬ</button>
+        </div>
+        <div id="debug-console-panel">
+            <div class="debug-console-header">
+                <span>КОНСОЛЬ ОШИБОК</span>
+                <button type="button" class="debug-clear-btn" onclick="clearDebugConsole()">ОЧИСТИТЬ</button>
+            </div>
+            <div id="debug-console-list"></div>
+        </div>
     </div>
 </footer>
 
