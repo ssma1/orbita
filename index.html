@@ -32,7 +32,6 @@
             measurementId: "G-HY2LRW1Q8T"
         };
 
-        // Базовый домен сайта — для корректных share-ссылок
         const SITE_BASE_URL = 'https://mi.pavlov.su';
 
         let db = null;
@@ -59,6 +58,14 @@
         let currentPostSection = null;
         let activeVideoForDownload = null;
         let selectorCallback = null;
+
+        // ========== SVG-ИКОНКИ ВМЕСТО ЭМОДЗИ ==========
+        const SVG_ICONS = {
+            tree: `<svg class="inline-svg-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><polygon points="12 2 5 11 9 11 4 18 20 18 15 11 19 11" fill="#2ecc71" stroke="#ffd43b"/><rect x="10" y="18" width="4" height="4" fill="#a67c52" stroke="#ffd43b"/></svg>`,
+            snowflake: `<svg class="inline-svg-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#cfefff" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M12 2v20M2 12h20M4.9 4.9l14.2 14.2M19.1 4.9L4.9 19.1"/><path d="M12 2l-2 2M12 2l2 2M12 22l-2-2M12 22l2-2M2 12l2-2M2 12l2 2M22 12l-2-2M22 12l-2 2"/></svg>`,
+            gift: `<svg class="inline-svg-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#ffd43b" stroke-width="2" stroke-linecap="square" aria-hidden="true"><rect x="3" y="8" width="18" height="4" fill="#e62e2e"/><rect x="5" y="12" width="14" height="9" fill="#c92a2a"/><path d="M12 8v13"/><path d="M12 8C12 5 9 3 7 4.5S8 8 12 8zM12 8c0-3 3-5 5-3.5S16 8 12 8z"/></svg>`,
+            bell: `<svg class="inline-svg-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#ffd43b" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" fill="#b38600"/><path d="M10 21h4"/></svg>`
+        };
 
         // ========== ЛОГ ОШИБОК В ИНТЕРФЕЙСЕ И ПОДВАЛЕ ==========
         const debugLogs = [];
@@ -132,7 +139,6 @@
                 .replace(/'/g, "&#39;");
         }
 
-        // Экранирование для вставки в inline-атрибут onclick (одинарные кавычки)
         function escapeJsAttr(str) {
             if (str === null || str === undefined) return "";
             return String(str)
@@ -197,7 +203,6 @@
             return `${mins} мин`;
         }
 
-        // Построение "красивой" ссылки на пост от домена сайта
         function buildPostUrl(sectionId, postId) {
             return `${SITE_BASE_URL}/${encodeURIComponent(sectionId)}/${encodeURIComponent(postId)}`;
         }
@@ -295,18 +300,81 @@
             window.scrollTo({ top: 0, behavior: 'auto' });
         };
 
-        // ========== АВТОРИЗАЦИЯ ==========
+        // ========== АВТОРИЗАЦИЯ И СНЕГ НА ФОНЕ МОДАЛКИ ==========
+        let authSnowRunning = false;
+        let authSnowRaf = null;
+
+        function startAuthSnow() {
+            const canvas = document.getElementById('auth-snow-canvas');
+            if (!canvas || authSnowRunning) return;
+            const ctx = canvas.getContext('2d');
+            authSnowRunning = true;
+
+            let w = canvas.width = window.innerWidth;
+            let h = canvas.height = window.innerHeight;
+
+            const flakes = [];
+            const count = w < 768 ? 35 : 65;
+            for (let i = 0; i < count; i++) {
+                flakes.push({
+                    x: Math.random() * w,
+                    y: Math.random() * h,
+                    s: Math.random() < 0.7 ? 2 : 4,
+                    v: 0.45 + Math.random() * 0.9,
+                    ph: Math.random() * Math.PI * 2,
+                    amp: 0.25 + Math.random() * 0.55,
+                    a: 0.35 + Math.random() * 0.55
+                });
+            }
+
+            let t = 0;
+            function frame() {
+                if (!authSnowRunning) return;
+                if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) {
+                    w = canvas.width = window.innerWidth;
+                    h = canvas.height = window.innerHeight;
+                }
+                ctx.clearRect(0, 0, w, h);
+                t += 0.025;
+                for (let i = 0; i < flakes.length; i++) {
+                    const f = flakes[i];
+                    f.y += f.v;
+                    f.x += Math.sin(t + f.ph) * f.amp;
+                    if (f.y > h + 6) {
+                        f.y = -6;
+                        f.x = Math.random() * w;
+                    }
+                    const px = Math.round(f.x / 2) * 2;
+                    const py = Math.round(f.y / 2) * 2;
+                    ctx.fillStyle = `rgba(235, 246, 255, ${f.a})`;
+                    ctx.fillRect(px, py, f.s, f.s);
+                }
+                authSnowRaf = requestAnimationFrame(frame);
+            }
+            authSnowRaf = requestAnimationFrame(frame);
+        }
+
+        function stopAuthSnow() {
+            authSnowRunning = false;
+            if (authSnowRaf) cancelAnimationFrame(authSnowRaf);
+            authSnowRaf = null;
+        }
+
         window.openAuthModal = function() {
             if (currentUser) {
                 if (confirm("Выйти из аккаунта?")) signOut(auth);
                 return;
             }
             const modal = document.getElementById('auth-modal');
-            if (modal) modal.style.display = 'flex';
+            if (modal) {
+                modal.style.display = 'flex';
+                startAuthSnow();
+            }
         };
         window.closeAuthModal = function() {
             const modal = document.getElementById('auth-modal');
             if (modal) modal.style.display = 'none';
+            stopAuthSnow();
         };
         window.toggleAuthMode = function() {
             isRegisterMode = !isRegisterMode;
@@ -548,7 +616,6 @@
                 else if (score < 0) { ratingScoreClass = "negative"; scoreText = `${score}`; }
 
                 const parsedContent = window.parseContent(data.text, data.mediaUrls, data.mediaUrl);
-                // Share-ссылка теперь от домена сайта, а не от window.location.origin
                 const shareUrl = buildPostUrl(sectionId, postId);
                 const likeIconName = userVote === 1 ? 'favorite' : 'favorite_border';
                 const dislikeIconName = userVote === -1 ? 'thumb_down' : 'thumb_down_alt';
@@ -579,7 +646,7 @@
                     <div class="post-page-container slide-up">
                         <button type="button" class="back-btn" onclick="closePostPage()"><i class="material-icons-round">arrow_back</i> Назад</button>
                         <div class="post-page-card">
-                            <div class="win95-titlebar"><span>ENTRY.VIEW</span><span>[X]</span></div>
+                            <div class="win95-titlebar"><span class="titlebar-with-icon">${SVG_ICONS.snowflake} ENTRY.VIEW</span><span>[X]</span></div>
                             <h1 class="post-page-title">${title}</h1>
                             <div class="post-page-meta">
                                 ${author ? `<div class="card-author">Автор: ${author}</div>` : ''}
@@ -1055,7 +1122,6 @@
                     const card = container.closest('.card');
                     const postId = player.dataset.postId || (card ? card.dataset.id : '') || currentPostId || '';
                     const postTitle = player.dataset.postTitle || (card ? card.querySelector('h3')?.textContent : 'Видео МАРКСИСТСКАЯ ИНИЦИАТИВА');
-                    // Share-ссылка от домена сайта
                     const shareUrl = postId ? buildPostUrl('video', postId) : `${SITE_BASE_URL}/`;
                     sharePost(postTitle, shareUrl);
                 });
@@ -1200,7 +1266,7 @@
                     ctx.drawImage(tempVideo, 0, 0, canvas.width, canvas.height);
                     ctx.save();
                     ctx.globalAlpha = 0.65;
-                    ctx.fillStyle = "#FF2A2A";
+                    ctx.fillStyle = "#FF3B3B";
                     const fontSize = Math.max(16, Math.round(canvas.height * 0.045));
                     ctx.font = `bold ${fontSize}px 'Silkscreen', monospace`;
                     ctx.shadowColor = "rgba(0,0,0,0.85)";
@@ -1265,7 +1331,7 @@
                     const selected = loadedQuotes[Math.floor(Math.random() * loadedQuotes.length)];
                     safelySetTextContent(quoteContainer, `«${selected.text}» — ${selected.author}`);
                 } else {
-                    safelySetTextContent(quoteContainer, `«Цитаты скоро появятся в админ-панели.» — МАРКСИСТСКАЯ ИНИЦИАТИВА`);
+                    safelySetTextContent(quoteContainer, `«С Новым годом, товарищи! Цитаты скоро появятся.» — МАРКСИСТСКАЯ ИНИЦИАТИВА`);
                 }
             } catch (err) {
                 const errText = formatErrorText(err);
@@ -1278,7 +1344,7 @@
             const container = document.getElementById(`container-${sectionId}`);
             if (!container) return;
 
-            container.innerHTML = `<div class="card media-card-stable" style="grid-column: 1 / -1;"><p style="text-align:center; color:#888;">Загрузка...</p></div>`;
+            container.innerHTML = `<div class="card media-card-stable" style="grid-column: 1 / -1;"><p style="text-align:center; color:#b8d0e8;">Загрузка...</p></div>`;
 
             if (!db) {
                 container.innerHTML = `<div class="card media-card-stable" style="grid-column: 1 / -1;"><div class="error-box-win95">Firestore не инициализирован.</div></div>`;
@@ -1307,7 +1373,7 @@
             const container = document.getElementById(`container-${sectionId}`);
             if (!container) return;
             if (!docs || docs.length === 0) {
-                container.innerHTML = `<div class="card media-card-stable" style="grid-column: 1 / -1;"><p style="text-align:center; color:#888;">Нет публикаций.</p></div>`;
+                container.innerHTML = `<div class="card media-card-stable" style="grid-column: 1 / -1;"><p style="text-align:center; color:#b8d0e8;">Нет публикаций.</p></div>`;
                 return;
             }
             const fragment = document.createDocumentFragment();
@@ -1343,7 +1409,6 @@
                 else if (score < 0) { ratingScoreClass = "negative"; scoreText = `${score}`; }
                 let parsedContent = window.parseContent(data.text, data.mediaUrls, data.mediaUrl);
 
-                // Share-ссылка от домена сайта
                 const cleanShareUrl = buildPostUrl(sectionId, id);
                 const likeIconName = userVote === 1 ? 'favorite' : 'favorite_border';
                 const dislikeIconName = userVote === -1 ? 'thumb_down' : 'thumb_down_alt';
@@ -1373,24 +1438,24 @@
                     ? `<div class="attachments-list">${data.attachments.map(a => `<a href="${escapeHTML(a.url)}" target="_blank" rel="noopener noreferrer" class="attachment-link" onclick="event.stopPropagation()"><i class="material-icons-round">attach_file</i> ${escapeHTML(a.name || 'Файл')}</a>`).join('')}</div>`
                     : '';
 
-                let titleBarTag = "ITEM.DAT";
+                let titleBarTag = `${SVG_ICONS.tree} ITEM.DAT`;
                 let mediaPart = safeMediaUrl ? `<img src="${safeMediaUrl}" class="inline-post-img" style="max-height:220px; margin-bottom:15px;" loading="lazy">` : '';
                 let bookBtnPart = '';
 
                 if (sectionId === "video") {
-                    titleBarTag = "VIDEO.AVI";
+                    titleBarTag = `${SVG_ICONS.gift} VIDEO.AVI`;
                     mediaPart = safeMediaUrl ? createVideoPlayerHTML(safeMediaUrl, id, title) : '';
                 } else if (sectionId === "music") {
-                    titleBarTag = "TRACK.WAV";
+                    titleBarTag = `${SVG_ICONS.bell} TRACK.WAV`;
                     mediaPart = safeMediaUrl ? createAudioPlayerHTML(safeMediaUrl) : '';
                 } else if (sectionId === "books") {
-                    titleBarTag = "BOOK.TXT";
+                    titleBarTag = `${SVG_ICONS.snowflake} BOOK.TXT`;
                     bookBtnPart = safeFileUrl ? `<a href="${safeFileUrl}" target="_blank" rel="noopener noreferrer" class="btn-book" onclick="event.stopPropagation()">Скачать книгу</a>` : '';
                 }
 
                 html += `
                     <div class="card media-card media-card-stable card-appear" ${animDelay} data-id="${safeIdForJs}" data-score="${score}" data-author="${safeAuthor}" data-title="${safeTitle}" onclick="openPostPage('${safeSectionIdForJs}', '${safeIdForJs}')">
-                        <div class="win95-titlebar"><span>${titleBarTag}</span><span>[X]</span></div>
+                        <div class="win95-titlebar"><span class="titlebar-with-icon">${titleBarTag}</span><span>[X]</span></div>
                         <h3 class="i18n-translatability" data-original="${safeTitle}">${safeTitle}</h3>
                         <div class="card-meta">
                             ${authorSlot}
@@ -1428,13 +1493,41 @@
             }
         };
 
+        // ========== ТАЙМЕР ДО НОВОГО ГОДА ==========
+        function initNewYearCountdown() {
+            const pad = (n) => String(n).padStart(2, '0');
+            function tick() {
+                const now = new Date();
+                const titleEl = document.getElementById('ny-title');
+                const timerEl = document.getElementById('ny-timer');
+                if (!titleEl || !timerEl) return;
+
+                if (now.getMonth() === 0 && now.getDate() <= 14) {
+                    titleEl.textContent = 'С Новым ' + now.getFullYear() + ' годом, товарищи!';
+                    timerEl.style.display = 'none';
+                    return;
+                }
+                timerEl.style.display = '';
+                const target = new Date(now.getFullYear() + 1, 0, 1, 0, 0, 0);
+                const diff = Math.max(0, target - now);
+                titleEl.textContent = 'До Нового ' + target.getFullYear() + ' года';
+                const s = Math.floor(diff / 1000);
+                document.getElementById('ny-d').textContent = pad(Math.floor(s / 86400));
+                document.getElementById('ny-h').textContent = pad(Math.floor((s % 86400) / 3600));
+                document.getElementById('ny-m').textContent = pad(Math.floor((s % 3600) / 60));
+                document.getElementById('ny-s').textContent = pad(s % 60);
+            }
+            tick();
+            setInterval(tick, 1000);
+        }
+
         window.addEventListener('DOMContentLoaded', () => {
             renderDebugConsole();
             initAboutText();
             initDynamicQuotes();
+            initNewYearCountdown();
             const sections = ['posts', 'articles', 'photo', 'video', 'music', 'books'];
 
-            // Сначала разбираем deep-link, чтобы switchTab не перебил скрытие главной
             let deepLinkCol = null;
             let deepLinkId = null;
 
@@ -1466,16 +1559,18 @@
                 switchTab('posts');
             }
 
-            initCosmicBackground();
+            initNewYearSnow();
         });
 
-        function initCosmicBackground() {
+        // ========== СОЧНЫЙ ПИКСЕЛЬНЫЙ НОВОГОДНИЙ СНЕГОПАД ==========
+        function initNewYearSnow() {
             const canvas = document.getElementById('space-canvas');
             if (!canvas) return;
             const ctx = canvas.getContext('2d', { alpha: false });
             let width = canvas.width = window.innerWidth;
             let height = canvas.height = window.innerHeight;
             let resizeTimer = null;
+
             window.addEventListener('resize', () => {
                 clearTimeout(resizeTimer);
                 resizeTimer = setTimeout(() => {
@@ -1483,33 +1578,83 @@
                     height = canvas.height = window.innerHeight;
                 }, 120);
             });
-            const stars = [];
-            const numStars = 56;
-            const gridSize = 4;
-            for (let i = 0; i < numStars; i++) {
-                stars.push({
-                    x: Math.floor((Math.random() * width) / gridSize) * gridSize,
-                    y: Math.floor((Math.random() * height) / gridSize) * gridSize,
-                    size: (Math.floor(Math.random() * 2) + 1) * gridSize,
-                    alpha: Math.random(),
-                    speed: (Math.random() * 0.01 + 0.004) * (Math.random() > 0.5 ? 1 : -1)
+
+            const snowflakes = [];
+            const numFlakes = 90;
+            const colors = ['#ffffff', '#e6f4ff', '#d0ebff', '#ffe8a3'];
+
+            for (let i = 0; i < numFlakes; i++) {
+                const size = Math.random() < 0.65 ? 4 : (Math.random() < 0.85 ? 6 : 8);
+                snowflakes.push({
+                    x: Math.random() * width,
+                    y: Math.random() * height,
+                    size: size,
+                    vy: 0.7 + Math.random() * 1.6,
+                    vx: (Math.random() - 0.5) * 0.5,
+                    swayPhase: Math.random() * Math.PI * 2,
+                    swaySpeed: 0.015 + Math.random() * 0.02,
+                    alpha: 0.4 + Math.random() * 0.6,
+                    color: colors[Math.floor(Math.random() * colors.length)]
                 });
             }
+
+            const sparkles = [];
+            const sparkleColors = ['#ffd43b', '#ff4d4d', '#2ecc71', '#74c0fc'];
+            for (let i = 0; i < 24; i++) {
+                sparkles.push({
+                    x: Math.floor(Math.random() * (width / 4)) * 4,
+                    y: Math.floor(Math.random() * (height / 4)) * 4,
+                    size: 4,
+                    alpha: Math.random(),
+                    speed: (0.015 + Math.random() * 0.02) * (Math.random() > 0.5 ? 1 : -1),
+                    color: sparkleColors[Math.floor(Math.random() * sparkleColors.length)]
+                });
+            }
+
             let lastFrameTime = 0;
             const frameInterval = 1000 / 30;
+
             function draw(now) {
                 requestAnimationFrame(draw);
                 if (now - lastFrameTime < frameInterval) return;
                 lastFrameTime = now;
-                ctx.fillStyle = '#0c0e12';
+
+                const grad = ctx.createLinearGradient(0, 0, 0, height);
+                grad.addColorStop(0, '#071426');
+                grad.addColorStop(0.55, '#0b1d33');
+                grad.addColorStop(1, '#132a3e');
+                ctx.fillStyle = grad;
                 ctx.fillRect(0, 0, width, height);
-                stars.forEach(s => {
-                    s.alpha += s.speed;
-                    if (s.alpha >= 1) { s.alpha = 1; s.speed = -Math.abs(s.speed); }
-                    else if (s.alpha <= 0.15) { s.alpha = 0.15; s.speed = Math.abs(s.speed); }
-                    ctx.fillStyle = `rgba(255, 42, 42, ${Math.min(0.85, s.alpha)})`;
-                    ctx.fillRect(s.x, s.y, s.size, s.size);
+
+                sparkles.forEach(sp => {
+                    sp.alpha += sp.speed;
+                    if (sp.alpha >= 1) { sp.alpha = 1; sp.speed = -Math.abs(sp.speed); }
+                    else if (sp.alpha <= 0.1) { sp.alpha = 0.1; sp.speed = Math.abs(sp.speed); }
+                    ctx.globalAlpha = sp.alpha * 0.7;
+                    ctx.fillStyle = sp.color;
+                    ctx.fillRect(sp.x, sp.y, sp.size, sp.size);
                 });
+
+                snowflakes.forEach(f => {
+                    f.swayPhase += f.swaySpeed;
+                    f.y += f.vy;
+                    f.x += f.vx + Math.sin(f.swayPhase) * 0.45;
+
+                    if (f.y > height + f.size) {
+                        f.y = -f.size;
+                        f.x = Math.random() * width;
+                    }
+                    if (f.x > width + f.size) f.x = -f.size;
+                    if (f.x < -f.size) f.x = width + f.size;
+
+                    ctx.globalAlpha = f.alpha;
+                    ctx.fillStyle = f.color;
+                    const px = Math.floor(f.x / 2) * 2;
+                    const py = Math.floor(f.y / 2) * 2;
+                    ctx.fillRect(px, py, f.size, f.size);
+                });
+
+                ctx.globalAlpha = 1;
             }
             requestAnimationFrame(draw);
         }
@@ -1517,20 +1662,22 @@
 
     <style>
         :root {
-            --bg-dark: #0c0e12;
-            --win95-dark: #1c2026;
-            --win95-surface: #232830;
-            --win95-recessed: #121519;
-            --win95-hi: #4b5563;
-            --win95-lo: #060709;
-            --accent-red: #FF2A2A;
-            --accent-red-bright: #FF5252;
-            --accent-red-dark: #7A0C0C;
-            --poster-black: #0c0e12;
-            --text-main: #f3f4f6;
-            --text-muted: #9ca3af;
-            --vote-like: #FF2A2A;
-            --vote-dislike: #38bdf8;
+            --bg-dark: #071426;
+            --win95-dark: #102822;
+            --win95-surface: #183d33;
+            --win95-recessed: #081814;
+            --win95-hi: #488c75;
+            --win95-lo: #040c0a;
+            --accent-red: #e62e2e;
+            --accent-red-bright: #ff5c5c;
+            --accent-red-dark: #8c0f0f;
+            --gold: #ffd43b;
+            --gold-dark: #b38600;
+            --snow-white: #f0f7ff;
+            --text-main: #f4f8fc;
+            --text-muted: #a6c9bc;
+            --vote-like: #ff4757;
+            --vote-dislike: #54d2ff;
         }
 
         * {
@@ -1557,29 +1704,95 @@
 
         img { image-rendering: pixelated; }
 
-        .material-icons-round { color: var(--accent-red); }
+        .material-icons-round { color: var(--gold); }
+
+        .inline-svg-icon {
+            display: inline-block;
+            vertical-align: -2px;
+            flex-shrink: 0;
+        }
+        .titlebar-with-icon {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .titlebar-with-icon .inline-svg-icon {
+            width: 14px;
+            height: 14px;
+            vertical-align: middle;
+        }
+
+        /* Новогодняя гирлянда под шапкой */
+        .garland-bar {
+            position: fixed;
+            top: 62px;
+            left: 0;
+            width: 100%;
+            height: 18px;
+            z-index: 999;
+            display: flex;
+            justify-content: space-around;
+            align-items: flex-start;
+            pointer-events: none;
+            background: repeating-linear-gradient(
+                90deg,
+                transparent 0px,
+                transparent 18px,
+                rgba(0,0,0,0.6) 18px,
+                rgba(0,0,0,0.6) 20px
+            );
+            border-top: 2px solid #0a1f18;
+        }
+
+        .bulb {
+            width: 10px;
+            height: 12px;
+            margin-top: 2px;
+            position: relative;
+            animation: twinkle 1.6s infinite alternate steps(2);
+            box-shadow: 0 2px 8px currentColor;
+        }
+        .bulb::before {
+            content: '';
+            position: absolute;
+            top: -3px;
+            left: 2px;
+            width: 6px;
+            height: 3px;
+            background: #223;
+        }
+        .bulb:nth-child(4n+1) { background: #ff3b3b; color: #ff3b3b; animation-delay: 0s; }
+        .bulb:nth-child(4n+2) { background: #ffd43b; color: #ffd43b; animation-delay: 0.4s; }
+        .bulb:nth-child(4n+3) { background: #2ecc71; color: #2ecc71; animation-delay: 0.8s; }
+        .bulb:nth-child(4n+4) { background: #4dabf7; color: #4dabf7; animation-delay: 1.2s; }
+
+        @keyframes twinkle {
+            0% { opacity: 0.45; transform: scaleY(0.95); }
+            100% { opacity: 1; transform: scaleY(1.05); }
+        }
 
         .win95-titlebar {
-            background: linear-gradient(90deg, #4a0b0b 0%, #1c2026 100%);
-            color: var(--accent-red-bright);
+            background: linear-gradient(90deg, #991414 0%, #c92a2a 45%, #164f3b 100%);
+            color: var(--gold);
             font-family: 'Silkscreen', monospace;
             font-size: 0.7rem;
-            padding: 4px 8px;
+            padding: 5px 8px;
             margin-bottom: 12px;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            border: 1px solid var(--win95-hi);
+            border: 1px solid var(--gold);
             letter-spacing: 0.5px;
+            text-shadow: 1px 1px 0 #000;
         }
 
         .error-box-win95 {
-            background: #240c10;
+            background: #330c12;
             border-top: 2px solid var(--accent-red-bright);
             border-left: 2px solid var(--accent-red-bright);
             border-right: 2px solid var(--win95-lo);
             border-bottom: 2px solid var(--win95-lo);
-            color: #ffb4b4;
+            color: #ffc2c2;
             padding: 12px 14px;
             font-family: 'VT323', monospace;
             font-size: 1.15rem;
@@ -1604,9 +1817,9 @@
             left: 0;
             width: 100%;
             height: 62px;
-            background: var(--win95-dark);
-            border-bottom: 2px solid var(--win95-lo);
-            box-shadow: inset 0 2px 0 var(--win95-hi), 0 3px 0 #000;
+            background: linear-gradient(180deg, #7a1010 0%, #520a0a 100%);
+            border-bottom: 2px solid var(--gold);
+            box-shadow: inset 0 2px 0 #ff6b6b, 0 3px 0 #000;
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -1625,7 +1838,7 @@
 
         .icon-menu-btn {
             background: var(--win95-surface);
-            color: var(--text-main);
+            color: var(--gold);
             border-top: 2px solid var(--win95-hi);
             border-left: 2px solid var(--win95-hi);
             border-right: 2px solid var(--win95-lo);
@@ -1638,7 +1851,7 @@
             height: 36px;
             flex-shrink: 0;
         }
-        .icon-menu-btn:hover .material-icons-round { color: var(--accent-red-bright); }
+        .icon-menu-btn:hover .material-icons-round { color: #fff; }
         .icon-menu-btn:active {
             border-top: 2px solid var(--win95-lo);
             border-left: 2px solid var(--win95-lo);
@@ -1656,23 +1869,26 @@
         }
 
         .brand-logo-img {
-            width: 32px;
-            height: 32px;
+            width: 34px;
+            height: 34px;
             object-fit: contain;
             flex-shrink: 0;
-            border: 1px solid var(--win95-hi);
-            background: #0c0e12;
+            border: 2px solid var(--gold);
+            background: #071426;
             padding: 2px;
         }
 
         .brand-title {
             font-family: 'Silkscreen', monospace;
             font-size: 0.88rem;
-            color: var(--accent-red);
+            color: var(--gold);
             letter-spacing: 0.4px;
             text-transform: uppercase;
             text-shadow: 2px 2px 0px #000;
             line-height: 1.15;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
         }
 
         .header-right { display: flex; align-items: center; flex-shrink: 0; }
@@ -1682,7 +1898,7 @@
             align-items: center;
             gap: 6px;
             background: var(--win95-surface);
-            color: var(--text-main);
+            color: var(--snow-white);
             border-top: 2px solid var(--win95-hi);
             border-left: 2px solid var(--win95-hi);
             border-right: 2px solid var(--win95-lo);
@@ -1695,7 +1911,7 @@
             text-transform: uppercase;
             white-space: nowrap;
         }
-        .header-profile-btn:hover { color: var(--accent-red-bright); }
+        .header-profile-btn:hover { color: var(--gold); border-color: var(--gold); }
         .header-profile-btn:active {
             border-top: 2px solid var(--win95-lo);
             border-left: 2px solid var(--win95-lo);
@@ -1709,7 +1925,7 @@
             left: 0;
             width: 100vw;
             height: 100vh;
-            background: rgba(0, 0, 0, 0.75);
+            background: rgba(3, 10, 20, 0.78);
             z-index: 1050;
             opacity: 0;
             pointer-events: none;
@@ -1724,7 +1940,7 @@
             width: 310px;
             height: 100vh;
             background: var(--win95-dark);
-            border-right: 2px solid var(--win95-lo);
+            border-right: 2px solid var(--gold);
             box-shadow: inset -2px 0 0 var(--win95-hi), 4px 0 0 #000;
             z-index: 1100;
             display: flex;
@@ -1739,8 +1955,8 @@
             display: flex;
             align-items: center;
             padding: 0 16px;
-            border-bottom: 2px solid var(--win95-lo);
-            box-shadow: inset 0 -2px 0 var(--win95-hi);
+            background: linear-gradient(180deg, #7a1010 0%, #520a0a 100%);
+            border-bottom: 2px solid var(--gold);
         }
         .sidebar-header .brand-title { font-size: 0.85rem; }
 
@@ -1770,8 +1986,8 @@
             cursor: pointer;
             text-transform: uppercase;
         }
-        .sidebar-nav-item .material-icons-round { font-size: 18px; color: var(--accent-red); }
-        .sidebar-nav-item:hover { color: var(--accent-red-bright); background: #2c333d; }
+        .sidebar-nav-item .material-icons-round { font-size: 18px; color: var(--gold); }
+        .sidebar-nav-item:hover { color: var(--gold); background: #215244; }
         .sidebar-nav-item:active {
             border-top: 2px solid var(--win95-lo);
             border-left: 2px solid var(--win95-lo);
@@ -1781,8 +1997,8 @@
 
         .sidebar-divider {
             height: 2px;
-            background: var(--win95-lo);
-            border-bottom: 1px solid var(--win95-hi);
+            background: var(--gold-dark);
+            border-bottom: 1px solid var(--gold);
             margin: 8px 0;
         }
 
@@ -1814,15 +2030,15 @@
         .lang-btn.active {
             background: var(--accent-red);
             color: #fff;
-            border-top: 2px solid #ff8585;
-            border-left: 2px solid #ff8585;
+            border-top: 2px solid #ff9999;
+            border-left: 2px solid #ff9999;
             border-right: 2px solid var(--accent-red-dark);
             border-bottom: 2px solid var(--accent-red-dark);
         }
 
         .lang-more-btn {
             background: var(--win95-surface);
-            color: var(--accent-red-bright);
+            color: var(--gold);
             border-top: 2px solid var(--win95-hi);
             border-left: 2px solid var(--win95-hi);
             border-right: 2px solid var(--win95-lo);
@@ -1839,8 +2055,8 @@
             bottom: 115%;
             left: 0;
             background: var(--win95-dark);
-            border-top: 2px solid var(--win95-hi);
-            border-left: 2px solid var(--win95-hi);
+            border-top: 2px solid var(--gold);
+            border-left: 2px solid var(--gold);
             border-right: 2px solid var(--win95-lo);
             border-bottom: 2px solid var(--win95-lo);
             box-shadow: 3px 3px 0 #000;
@@ -1855,28 +2071,167 @@
         .main-wrapper {
             position: relative;
             z-index: 10;
-            margin-top: 62px;
-            padding: 24px 16px 40px 16px;
+            margin-top: 82px;
+            padding: 20px 16px 40px 16px;
             max-width: 1240px;
             margin-left: auto;
             margin-right: auto;
         }
 
+        .quote-banner, .card, .about-box, .post-page-card, .footer-window, .ny-banner {
+            position: relative;
+        }
+        .quote-banner::before, .card::before, .about-box::before, .post-page-card::before, .ny-banner::before {
+            content: '';
+            position: absolute;
+            top: -5px;
+            left: -2px;
+            right: -2px;
+            height: 6px;
+            background: repeating-linear-gradient(
+                90deg,
+                #ffffff 0px,
+                #ffffff 14px,
+                #e6f4ff 14px,
+                #e6f4ff 22px,
+                transparent 22px,
+                transparent 26px
+            );
+            pointer-events: none;
+            z-index: 2;
+        }
+
         .quote-banner {
-            background: var(--win95-dark);
-            border-top: 2px solid var(--win95-hi);
-            border-left: 2px solid var(--win95-hi);
+            background: linear-gradient(135deg, #102822 0%, #1c3b31 100%);
+            border-top: 2px solid var(--gold);
+            border-left: 2px solid var(--gold);
             border-right: 2px solid var(--win95-lo);
             border-bottom: 2px solid var(--win95-lo);
-            box-shadow: 3px 3px 0 #000;
-            padding: 16px 18px;
-            margin-bottom: 20px;
+            box-shadow: 4px 4px 0 #000;
+            padding: 18px 20px;
+            margin-bottom: 22px;
             text-align: center;
-            color: var(--accent-red-bright);
+            color: var(--gold);
             font-family: 'VT323', monospace;
-            font-size: 1.3rem;
+            font-size: 1.35rem;
             line-height: 1.35;
             overflow-wrap: anywhere;
+            text-shadow: 1px 1px 0 #000;
+        }
+
+        /* ========== БАННЕР С ТАЙМЕРОМ ДО НОВОГО ГОДА (из index-newyear.html) ========== */
+        .ny-banner {
+            background: var(--win95-dark);
+            border-top: 2px solid var(--gold);
+            border-left: 2px solid var(--gold);
+            border-right: 2px solid var(--win95-lo);
+            border-bottom: 2px solid var(--win95-lo);
+            box-shadow: 4px 4px 0 #000;
+            padding: 10px 12px 14px 12px;
+            margin-bottom: 22px;
+        }
+        .ny-banner-body {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .ny-banner-center { flex: 1; text-align: center; min-width: 0; }
+        .ny-banner-title {
+            font-family: 'Silkscreen', monospace;
+            font-size: 0.9rem;
+            color: var(--gold);
+            text-shadow: 2px 2px 0 #000;
+            text-transform: uppercase;
+            margin-bottom: 10px;
+            line-height: 1.35;
+        }
+        .ny-timer {
+            display: inline-flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .ny-timer-cell {
+            min-width: 62px;
+            padding: 6px 8px 4px 8px;
+            background: var(--win95-recessed);
+            border-top: 2px solid var(--win95-lo);
+            border-left: 2px solid var(--win95-lo);
+            border-right: 2px solid var(--win95-hi);
+            border-bottom: 2px solid var(--win95-hi);
+        }
+        .ny-timer-cell b {
+            display: block;
+            font-family: 'Silkscreen', monospace;
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--accent-red-bright);
+            text-shadow: 2px 2px 0 #000;
+            line-height: 1.1;
+        }
+        .ny-timer-cell span {
+            font-family: 'Silkscreen', monospace;
+            font-size: 0.55rem;
+            color: var(--text-muted);
+            text-transform: uppercase;
+        }
+
+        .ny-tree {
+            position: relative;
+            width: 44px;
+            height: 40px;
+            flex-shrink: 0;
+        }
+        .ny-tree::before,
+        .ny-tree i {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 4px;
+            height: 4px;
+        }
+        .ny-tree::before {
+            box-shadow:
+                20px 0px 0 #ffd54a,
+                20px 4px 0 #1f8f4a,
+                16px 8px 0 #1f8f4a, 20px 8px 0 #1f8f4a, 24px 8px 0 #1f8f4a,
+                16px 12px 0 #1f8f4a, 20px 12px 0 #1f8f4a, 24px 12px 0 #1f8f4a,
+                12px 16px 0 #1f8f4a, 16px 16px 0 #1f8f4a, 20px 16px 0 #1f8f4a, 24px 16px 0 #1f8f4a, 28px 16px 0 #1f8f4a,
+                8px 20px 0 #1f8f4a, 12px 20px 0 #1f8f4a, 16px 20px 0 #1f8f4a, 20px 20px 0 #1f8f4a, 24px 20px 0 #1f8f4a, 28px 20px 0 #1f8f4a, 32px 20px 0 #1f8f4a,
+                4px 24px 0 #1f8f4a, 8px 24px 0 #1f8f4a, 12px 24px 0 #1f8f4a, 16px 24px 0 #1f8f4a, 20px 24px 0 #1f8f4a, 24px 24px 0 #1f8f4a, 28px 24px 0 #1f8f4a, 32px 24px 0 #1f8f4a, 36px 24px 0 #1f8f4a,
+                0px 28px 0 #1f8f4a, 4px 28px 0 #1f8f4a, 8px 28px 0 #1f8f4a, 12px 28px 0 #1f8f4a, 16px 28px 0 #1f8f4a, 20px 28px 0 #1f8f4a, 24px 28px 0 #1f8f4a, 28px 28px 0 #1f8f4a, 32px 28px 0 #1f8f4a, 36px 28px 0 #1f8f4a, 40px 28px 0 #1f8f4a,
+                16px 32px 0 #7a4a21, 20px 32px 0 #7a4a21, 24px 32px 0 #7a4a21,
+                16px 36px 0 #7a4a21, 20px 36px 0 #7a4a21, 24px 36px 0 #7a4a21;
+        }
+        .ny-tree::after {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 4px;
+            height: 4px;
+            box-shadow:
+                20px 12px 0 #ff2a2a,
+                28px 20px 0 #ff2a2a,
+                4px 28px 0 #ff2a2a,
+                36px 28px 0 #ff2a2a;
+            animation: nyBlink 1s steps(2) infinite;
+        }
+        .ny-tree i {
+            box-shadow:
+                12px 20px 0 #ffd54a,
+                20px 24px 0 #38bdf8,
+                16px 28px 0 #ffd54a,
+                28px 28px 0 #38bdf8;
+            animation: nyBlink 1s steps(2) infinite;
+            animation-delay: -0.5s;
+        }
+        @keyframes nyBlink {
+            0%   { opacity: 1; }
+            50%  { opacity: 0.3; }
+            100% { opacity: 1; }
         }
 
         .top-nav-tabs {
@@ -1895,7 +2250,7 @@
 
         .nav-tab-btn {
             background: var(--win95-surface);
-            color: var(--text-main);
+            color: var(--snow-white);
             border-top: 2px solid var(--win95-hi);
             border-left: 2px solid var(--win95-hi);
             border-right: 2px solid var(--win95-lo);
@@ -1907,14 +2262,15 @@
             text-transform: uppercase;
             transition: background-color 0.12s steps(2), color 0.12s steps(2);
         }
-        .nav-tab-btn:hover { color: var(--accent-red-bright); }
+        .nav-tab-btn:hover { color: var(--gold); }
         .nav-tab-btn.active {
-            background: var(--accent-red);
+            background: linear-gradient(180deg, #ff3b3b 0%, #c92a2a 100%);
             color: #fff;
-            border-top: 2px solid #ff8585;
-            border-left: 2px solid #ff8585;
+            border-top: 2px solid #ffd43b;
+            border-left: 2px solid #ffd43b;
             border-right: 2px solid var(--accent-red-dark);
             border-bottom: 2px solid var(--accent-red-dark);
+            text-shadow: 1px 1px 0 #000;
         }
 
         .main-section { display: none; }
@@ -1924,16 +2280,26 @@
             100% { opacity: 1; transform: translateY(0); }
         }
 
-        .section-block { margin-bottom: 44px; scroll-margin-top: 80px; }
+        .section-block { margin-bottom: 44px; scroll-margin-top: 90px; }
         .section-header-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; flex-wrap: wrap; gap: 12px; }
 
         .section-title {
             font-family: 'Silkscreen', monospace;
             font-size: 1.35rem;
-            color: var(--accent-red);
+            color: var(--gold);
             text-transform: uppercase;
             letter-spacing: 1px;
-            text-shadow: 2px 2px 0 #000;
+            text-shadow: 2px 2px 0 #7a1010, 4px 4px 0 #000;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .section-title .inline-svg-icon,
+        .section-title .material-icons-round {
+            width: 24px;
+            height: 24px;
+            font-size: 24px;
+            vertical-align: middle;
         }
 
         .search-row {
@@ -1953,19 +2319,19 @@
             border-left: 2px solid var(--win95-lo);
             border-right: 2px solid var(--win95-hi);
             border-bottom: 2px solid var(--win95-hi);
-            color: var(--text-main);
+            color: var(--snow-white);
             padding: 9px 14px 9px 38px;
             font-family: 'VT323', monospace;
             font-size: 1.2rem;
         }
-        .author-search-input:focus { border-color: var(--accent-red); }
+        .author-search-input:focus { border-color: var(--gold); }
 
         .search-icon {
             position: absolute;
             left: 10px;
             top: 50%;
             transform: translateY(-50%);
-            color: var(--accent-red) !important;
+            color: var(--gold) !important;
             pointer-events: none;
             font-size: 20px;
         }
@@ -1976,7 +2342,7 @@
             border-left: 2px solid var(--win95-hi);
             border-right: 2px solid var(--win95-lo);
             border-bottom: 2px solid var(--win95-lo);
-            color: var(--accent-red);
+            color: var(--gold);
             width: 42px;
             height: 42px;
             display: flex;
@@ -2014,7 +2380,7 @@
         .grid-display {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(335px, 1fr));
-            gap: 18px;
+            gap: 22px 18px;
             align-items: start;
         }
 
@@ -2024,11 +2390,10 @@
             border-left: 2px solid var(--win95-hi);
             border-right: 2px solid var(--win95-lo);
             border-bottom: 2px solid var(--win95-lo);
-            box-shadow: 3px 3px 0px #000;
+            box-shadow: 4px 4px 0px #000;
             padding: 15px;
             display: flex;
             flex-direction: column;
-            position: relative;
             cursor: pointer;
             text-decoration: none;
             color: inherit;
@@ -2040,14 +2405,18 @@
             0% { opacity: 0; transform: translateY(10px); }
             100% { opacity: 1; transform: translateY(0); }
         }
-        .card:hover { border-top-color: var(--accent-red); border-left-color: var(--accent-red); }
+        .card:hover {
+            border-top-color: var(--gold);
+            border-left-color: var(--gold);
+            box-shadow: 4px 4px 0px #000, 0 0 12px rgba(255, 212, 59, 0.25);
+        }
 
         .card h3 {
             font-family: 'Silkscreen', monospace;
             font-size: 0.95rem;
             text-transform: uppercase;
             margin-bottom: 10px;
-            color: var(--accent-red);
+            color: var(--gold);
             overflow-wrap: anywhere;
             word-break: break-word;
             line-height: 1.35;
@@ -2080,7 +2449,7 @@
             content: 'person';
             font-family: 'Material Icons Round';
             font-size: 14px;
-            color: var(--accent-red);
+            color: var(--gold);
         }
 
         .card-date {
@@ -2091,7 +2460,7 @@
             align-items: center;
             gap: 4px;
         }
-        .card-date .material-icons-round { font-size: 14px; color: var(--accent-red); }
+        .card-date .material-icons-round { font-size: 14px; color: var(--gold); }
 
         .scroll-content {
             max-height: 360px;
@@ -2130,13 +2499,13 @@
             width: 100%;
             max-height: 280px;
             object-fit: contain;
-            background: #08090c;
+            background: #06101c;
             border: 2px solid var(--win95-hi);
             margin: 10px 0;
         }
 
         .post-inline-link {
-            color: var(--accent-red-bright);
+            color: var(--gold);
             text-decoration: underline;
             overflow-wrap: anywhere;
             word-break: break-all;
@@ -2157,8 +2526,8 @@
             text-decoration: none;
             font-size: 1.05rem;
         }
-        .attachment-link:hover { color: var(--accent-red-bright); }
-        .attachment-link .material-icons-round { font-size: 16px; color: var(--accent-red); }
+        .attachment-link:hover { color: var(--gold); }
+        .attachment-link .material-icons-round { font-size: 16px; color: var(--gold); }
 
         .btn-book, .win95-btn {
             display: inline-flex;
@@ -2170,7 +2539,7 @@
             border-left: 2px solid var(--win95-hi);
             border-right: 2px solid var(--win95-lo);
             border-bottom: 2px solid var(--win95-lo);
-            color: var(--accent-red-bright);
+            color: var(--gold);
             text-decoration: none;
             font-family: 'Silkscreen', monospace;
             font-size: 0.72rem;
@@ -2180,7 +2549,7 @@
             cursor: pointer;
             text-transform: uppercase;
         }
-        .btn-book:hover, .win95-btn:hover { background: var(--accent-red); color: #fff; }
+        .btn-book:hover, .win95-btn:hover { background: var(--accent-red); color: #fff; border-color: var(--gold); }
 
         .card-footer-bar {
             border-top: 2px solid var(--win95-lo);
@@ -2235,7 +2604,7 @@
             border-left: 2px solid var(--win95-hi);
             border-right: 2px solid var(--win95-lo);
             border-bottom: 2px solid var(--win95-lo);
-            color: var(--text-main);
+            color: var(--snow-white);
             width: 34px;
             height: 34px;
             display: flex;
@@ -2244,7 +2613,7 @@
             cursor: pointer;
             flex-shrink: 0;
         }
-        .share-btn-small:hover .material-icons-round { color: var(--accent-red-bright); }
+        .share-btn-small:hover .material-icons-round { color: var(--gold); }
         .share-btn-small .material-icons-round { font-size: 17px; }
 
         .custom-video-player {
@@ -2277,12 +2646,12 @@
         }
         .custom-video-player.is-playing .v-overlay { opacity: 0; pointer-events: none; }
         .v-play-center {
-            background: var(--win95-surface);
-            border-top: 2px solid var(--win95-hi);
-            border-left: 2px solid var(--win95-hi);
-            border-right: 2px solid var(--win95-lo);
-            border-bottom: 2px solid var(--win95-lo);
-            color: var(--accent-red);
+            background: var(--accent-red);
+            border-top: 2px solid var(--gold);
+            border-left: 2px solid var(--gold);
+            border-right: 2px solid var(--accent-red-dark);
+            border-bottom: 2px solid var(--accent-red-dark);
+            color: var(--gold);
             width: 52px;
             height: 52px;
             display: flex;
@@ -2291,15 +2660,15 @@
             cursor: pointer;
             box-shadow: 2px 2px 0 #000;
         }
-        .v-play-center .material-icons-round { font-size: 32px; color: var(--accent-red); }
+        .v-play-center .material-icons-round { font-size: 32px; color: #fff; }
 
         .v-gesture-speed {
             display: none; position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
-            background: var(--win95-dark); border: 2px solid var(--accent-red); color: #fff; padding: 4px 12px;
+            background: var(--win95-dark); border: 2px solid var(--gold); color: #fff; padding: 4px 12px;
             font-family: 'Silkscreen', monospace; font-size: 0.75rem; z-index: 10; align-items: center; gap: 6px;
         }
         .v-gesture-seek {
-            display: none; position: absolute; top: 0; width: 40%; height: 100%; background: rgba(255, 42, 42, 0.16);
+            display: none; position: absolute; top: 0; width: 40%; height: 100%; background: rgba(255, 212, 59, 0.16);
             color: #fff; flex-direction: column; align-items: center; justify-content: center; z-index: 9;
             font-family: 'Silkscreen', monospace; font-size: 0.75rem;
         }
@@ -2337,8 +2706,8 @@
             flex-shrink: 0;
         }
         .v-btn .material-icons-round { font-size: 18px; color: #fff; }
-        .v-btn:hover .material-icons-round { color: var(--accent-red-bright); }
-        .v-play-btn .material-icons-round { color: var(--accent-red); }
+        .v-btn:hover .material-icons-round { color: var(--gold); }
+        .v-play-btn .material-icons-round { color: var(--gold); }
         .v-progress-bar {
             flex-grow: 1;
             height: 12px;
@@ -2351,7 +2720,7 @@
             position: relative;
             min-width: 36px;
         }
-        .v-progress-fill { height: 100%; background: var(--accent-red); width: 0%; }
+        .v-progress-fill { height: 100%; background: linear-gradient(90deg, #e62e2e 0%, #ffd43b 100%); width: 0%; }
         .v-time-display { font-family: 'Silkscreen', monospace; font-size: 0.65rem; color: var(--text-muted); min-width: 76px; text-align: center; flex-shrink: 0; }
 
         .v-more-menu {
@@ -2360,8 +2729,8 @@
             bottom: 110%;
             right: 0;
             background: var(--win95-dark);
-            border-top: 2px solid var(--win95-hi);
-            border-left: 2px solid var(--win95-hi);
+            border-top: 2px solid var(--gold);
+            border-left: 2px solid var(--gold);
             border-right: 2px solid var(--win95-lo);
             border-bottom: 2px solid var(--win95-lo);
             z-index: 20;
@@ -2383,7 +2752,7 @@
             cursor: pointer;
             text-align: left;
         }
-        .v-menu-item .material-icons-round { font-size: 16px; color: var(--accent-red); }
+        .v-menu-item .material-icons-round { font-size: 16px; color: var(--gold); }
         .v-menu-item:hover { background: var(--accent-red); color: #fff; }
         .v-menu-item:hover .material-icons-round { color: #fff; }
 
@@ -2408,7 +2777,7 @@
             border-left: 2px solid var(--win95-hi);
             border-right: 2px solid var(--win95-lo);
             border-bottom: 2px solid var(--win95-lo);
-            color: var(--accent-red);
+            color: var(--gold);
             width: 34px;
             height: 34px;
             display: flex;
@@ -2428,7 +2797,7 @@
             cursor: pointer;
             position: relative;
         }
-        .custom-audio-player .progress-fill { height: 100%; background: var(--accent-red); width: 0%; }
+        .custom-audio-player .progress-fill { height: 100%; background: linear-gradient(90deg, #e62e2e 0%, #ffd43b 100%); width: 0%; }
         .custom-audio-player .time-display { font-family: 'Silkscreen', monospace; font-size: 0.65rem; color: var(--text-muted); min-width: 78px; text-align: center; flex-shrink: 0; }
 
         .modal-overlay {
@@ -2438,36 +2807,66 @@
             left: 0;
             width: 100%;
             height: 100%;
-            background: rgba(0, 0, 0, 0.8);
+            background: rgba(4, 12, 24, 0.82);
             z-index: 2000;
             align-items: center;
             justify-content: center;
             padding: 16px;
+            overflow: hidden;
+        }
+
+        /* Снег на заднем плане окна регистрации/входа */
+        #auth-snow-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+            image-rendering: pixelated;
         }
 
         .modal-card {
             background: var(--win95-dark);
-            border-top: 2px solid var(--win95-hi);
-            border-left: 2px solid var(--win95-hi);
+            border-top: 2px solid var(--gold);
+            border-left: 2px solid var(--gold);
             border-right: 2px solid var(--win95-lo);
             border-bottom: 2px solid var(--win95-lo);
             box-shadow: 4px 4px 0 #000;
-            padding: 20px;
+            padding: 20px 20px 26px 20px;
             max-width: 420px;
             width: 100%;
             text-align: center;
             position: relative;
+            z-index: 1;
+        }
+
+        /* Сугроб (снежный слой) внизу меню регистрации и входа */
+        #auth-modal .modal-card::after {
+            content: '';
+            position: absolute;
+            left: -2px;
+            right: -2px;
+            bottom: -2px;
+            height: 14px;
+            pointer-events: none;
+            z-index: 2;
+            background:
+                linear-gradient(#f4f8fb, #dceeff) 0 100% / 100% 6px no-repeat,
+                radial-gradient(circle at 12px 9px, #ffffff 8px, transparent 9px) 0 0 / 34px 14px repeat-x,
+                radial-gradient(circle at 24px 11px, #e6f4ff 6px, transparent 7px) 0 0 / 48px 14px repeat-x;
         }
 
         .modal-card h4 {
             font-family: 'Silkscreen', monospace;
-            color: var(--accent-red-bright);
+            color: var(--gold);
             font-size: 0.92rem;
             text-transform: uppercase;
             margin-bottom: 16px;
-            background: linear-gradient(90deg, #4a0b0b 0%, #1c2026 100%);
+            background: linear-gradient(90deg, #991414 0%, #164f3b 100%);
             padding: 6px 10px;
-            border: 1px solid var(--win95-hi);
+            border: 1px solid var(--gold);
         }
 
         .selector-options-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 16px; }
@@ -2483,7 +2882,7 @@
             font-size: 0.72rem;
             cursor: pointer;
         }
-        .selector-option-btn.active, .selector-option-btn:hover { background: var(--accent-red); color: #fff; }
+        .selector-option-btn.active, .selector-option-btn:hover { background: var(--accent-red); color: #fff; border-color: var(--gold); }
 
         .filter-options { display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px; }
         .filter-option-btn {
@@ -2502,7 +2901,7 @@
             align-items: center;
             gap: 8px;
         }
-        .filter-option-btn.active { background: var(--accent-red); color: #fff; }
+        .filter-option-btn.active { background: var(--accent-red); color: #fff; border-color: var(--gold); }
         .filter-option-btn.active .material-icons-round { color: #fff; }
 
         .auth-input-group { margin-bottom: 12px; text-align: left; }
@@ -2547,14 +2946,14 @@
             gap: 8px;
             margin-bottom: 10px;
         }
-        .btn-google { background: #262c36; color: #fff; }
-        .btn-apple { background: #14171c; color: #fff; }
+        .btn-google { background: #1e3345; color: #fff; }
+        .btn-apple { background: #0f1c29; color: #fff; }
 
         .auth-toggle-box { margin-top: 14px; font-size: 1.05rem; color: var(--text-muted); }
         .auth-toggle-box button {
             background: none;
             border: none;
-            color: var(--accent-red-bright);
+            color: var(--gold);
             font-family: 'Silkscreen', monospace;
             font-size: 0.7rem;
             cursor: pointer;
@@ -2572,8 +2971,8 @@
             font-family: 'Silkscreen', monospace;
             font-weight: 700;
             font-size: 0.75rem;
-            border-top: 2px solid #ff8585;
-            border-left: 2px solid #ff8585;
+            border-top: 2px solid var(--gold);
+            border-left: 2px solid var(--gold);
             border-right: 2px solid var(--accent-red-dark);
             border-bottom: 2px solid var(--accent-red-dark);
             cursor: pointer;
@@ -2599,8 +2998,8 @@
 
         .footer-window {
             background: var(--win95-dark);
-            border-top: 2px solid var(--win95-hi);
-            border-left: 2px solid var(--win95-hi);
+            border-top: 2px solid var(--gold);
+            border-left: 2px solid var(--gold);
             border-right: 2px solid var(--win95-lo);
             border-bottom: 2px solid var(--win95-lo);
             box-shadow: 3px 3px 0 #000;
@@ -2616,11 +3015,15 @@
         }
 
         .footer-copyright {
-            color: var(--text-muted);
+            color: var(--gold);
             font-family: 'Silkscreen', monospace;
             font-size: 0.68rem;
             letter-spacing: 0.4px;
             line-height: 1.4;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
         }
 
         .debug-toggle-btn {
@@ -2636,7 +3039,7 @@
             cursor: pointer;
             text-transform: uppercase;
         }
-        .debug-toggle-btn:hover { color: var(--accent-red-bright); }
+        .debug-toggle-btn:hover { color: var(--gold); }
 
         #debug-console-panel {
             display: none;
@@ -2661,7 +3064,7 @@
             margin-bottom: 6px;
             font-family: 'Silkscreen', monospace;
             font-size: 0.64rem;
-            color: var(--accent-red-bright);
+            color: var(--gold);
         }
         .debug-clear-btn {
             background: var(--win95-surface);
@@ -2690,8 +3093,8 @@
             display: none;
             position: relative;
             z-index: 10;
-            margin-top: 62px;
-            padding: 24px 16px 40px 16px;
+            margin-top: 82px;
+            padding: 20px 16px 40px 16px;
             max-width: 920px;
             margin-left: auto;
             margin-right: auto;
@@ -2715,7 +3118,7 @@
             gap: 6px;
             align-self: flex-start;
         }
-        .back-btn:hover { color: var(--accent-red-bright); }
+        .back-btn:hover { color: var(--gold); }
 
         .post-page-card {
             background: var(--win95-dark);
@@ -2734,11 +3137,12 @@
             font-family: 'Silkscreen', monospace;
             font-size: 1.35rem;
             text-transform: uppercase;
-            color: var(--accent-red);
+            color: var(--gold);
             margin-bottom: 16px;
             line-height: 1.3;
             overflow-wrap: anywhere;
             word-break: break-word;
+            text-shadow: 2px 2px 0 #7a1010;
         }
 
         .post-page-meta {
@@ -2797,7 +3201,7 @@
             align-items: center;
             gap: 6px;
         }
-        .share-btn:hover { color: var(--accent-red-bright); }
+        .share-btn:hover { color: var(--gold); }
 
         @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
 
@@ -2814,7 +3218,7 @@
             width: 32px;
             height: 32px;
             border: 4px solid var(--win95-hi);
-            border-top-color: var(--accent-red);
+            border-top-color: var(--gold);
             animation: spin 0.8s steps(8) infinite;
         }
 
@@ -2825,8 +3229,8 @@
             transform: translateX(-50%) translateY(80px);
             background: var(--accent-red);
             color: #fff;
-            border-top: 2px solid #ff8585;
-            border-left: 2px solid #ff8585;
+            border-top: 2px solid var(--gold);
+            border-left: 2px solid var(--gold);
             border-right: 2px solid var(--accent-red-dark);
             border-bottom: 2px solid var(--accent-red-dark);
             box-shadow: 3px 3px 0 #000;
@@ -2844,10 +3248,14 @@
             .brand-title { font-size: 0.56rem; letter-spacing: 0; }
             .header-profile-btn { padding: 5px 8px; font-size: 0.62rem; gap: 4px; }
             .main-wrapper { padding: 16px 10px 30px 10px; }
-            .grid-display { grid-template-columns: 1fr; gap: 14px; }
+            .grid-display { grid-template-columns: 1fr; gap: 18px; }
             .about-box { padding: 14px; }
             .card { padding: 13px; }
             .section-title { font-size: 1.1rem; }
+            .ny-banner-title { font-size: 0.72rem; }
+            .ny-timer-cell { min-width: 54px; padding: 5px 6px 3px 6px; }
+            .ny-timer-cell b { font-size: 1.15rem; }
+            .ny-tree.ny-tree-right { display: none; }
             .search-row { flex-wrap: wrap; }
             .search-input-wrapper { flex-basis: 100%; }
             .filter-btn { width: 100%; }
@@ -2870,7 +3278,7 @@
         </button>
         <div class="brand-logo" onclick="switchTab('posts')">
             <img class="brand-logo-img" src="https://res.cloudinary.com/skz6q5pl/image/upload/v1796658320/z5omz0p8c1xmp7vxexez.png" alt="Логотип" onerror="this.style.display='none'">
-            <span class="brand-title">МАРКСИСТСКАЯ<br>ИНИЦИАТИВА</span>
+            <span class="brand-title">МАРКСИСТСКАЯ<br>ИНИЦИАТИВА <svg class="inline-svg-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#ffd43b" stroke-width="2" aria-hidden="true"><polygon points="12 2 5 11 9 11 4 18 20 18 15 11 19 11" fill="#2ecc71"/><rect x="10" y="18" width="4" height="4" fill="#a67c52"/></svg></span>
         </div>
     </div>
     <div class="header-right">
@@ -2881,12 +3289,21 @@
     </div>
 </header>
 
+<div class="garland-bar" aria-hidden="true">
+    <div class="bulb"></div><div class="bulb"></div><div class="bulb"></div><div class="bulb"></div>
+    <div class="bulb"></div><div class="bulb"></div><div class="bulb"></div><div class="bulb"></div>
+    <div class="bulb"></div><div class="bulb"></div><div class="bulb"></div><div class="bulb"></div>
+    <div class="bulb"></div><div class="bulb"></div><div class="bulb"></div><div class="bulb"></div>
+    <div class="bulb"></div><div class="bulb"></div><div class="bulb"></div><div class="bulb"></div>
+    <div class="bulb"></div><div class="bulb"></div><div class="bulb"></div><div class="bulb"></div>
+</div>
+
 <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebar()"></div>
 <aside class="sidebar" id="sidebar">
     <div class="sidebar-header">
         <div class="brand-logo" onclick="closeSidebar()">
             <img class="brand-logo-img" src="https://res.cloudinary.com/skz6q5pl/image/upload/v1796658320/z5omz0p8c1xmp7vxexez.png" alt="Логотип" onerror="this.style.display='none'">
-            <span class="brand-title">МЕНЮ САЙТА</span>
+            <span class="brand-title">МЕНЮ САЙТА <i class="material-icons-round" style="font-size:18px; color:#cfefff;">ac_unit</i></span>
         </div>
     </div>
     <div class="sidebar-menu-list">
@@ -2920,6 +3337,24 @@
 <main class="main-wrapper">
     <div class="quote-banner i18n-translatability" id="quote-container">«Загрузка цитаты...»</div>
 
+    <!-- Таймер до Нового года (перенесён из index-newyear.html) -->
+    <div class="ny-banner" id="ny-banner">
+        <div class="win95-titlebar"><span>NEWYEAR.EXE</span><span>[_][X]</span></div>
+        <div class="ny-banner-body">
+            <span class="ny-tree" aria-hidden="true"><i></i></span>
+            <div class="ny-banner-center">
+                <div class="ny-banner-title" id="ny-title">До Нового года</div>
+                <div class="ny-timer" id="ny-timer">
+                    <div class="ny-timer-cell"><b id="ny-d">00</b><span>дней</span></div>
+                    <div class="ny-timer-cell"><b id="ny-h">00</b><span>часов</span></div>
+                    <div class="ny-timer-cell"><b id="ny-m">00</b><span>минут</span></div>
+                    <div class="ny-timer-cell"><b id="ny-s">00</b><span>секунд</span></div>
+                </div>
+            </div>
+            <span class="ny-tree ny-tree-right" aria-hidden="true"><i></i></span>
+        </div>
+    </div>
+
     <div class="top-nav-tabs">
         <button type="button" class="nav-tab-btn active" data-tab="posts" onclick="switchTab('posts')">Посты</button>
         <button type="button" class="nav-tab-btn" data-tab="articles" onclick="switchTab('articles')">Статьи</button>
@@ -2929,25 +3364,25 @@
         <button type="button" class="nav-tab-btn" data-tab="books" onclick="switchTab('books')">Библиотека</button>
     </div>
 
-    <div id="progress-bar-container" style="display:none; background:var(--win95-dark); border-top:2px solid var(--win95-hi); border-left:2px solid var(--win95-hi); border-right:2px solid var(--win95-lo); border-bottom:2px solid var(--win95-lo); padding:10px 14px; margin-bottom:20px;">
-        <div style="display:flex; justify-content:space-between; font-family:'Silkscreen', monospace; font-size:0.72rem; color:var(--accent-red-bright); margin-bottom:6px;">
+    <div id="progress-bar-container" style="display:none; background:var(--win95-dark); border-top:2px solid var(--gold); border-left:2px solid var(--gold); border-right:2px solid var(--win95-lo); border-bottom:2px solid var(--win95-lo); padding:10px 14px; margin-bottom:20px;">
+        <div style="display:flex; justify-content:space-between; font-family:'Silkscreen', monospace; font-size:0.72rem; color:var(--gold); margin-bottom:6px;">
             <span id="progress-bar-label">Перевод...</span>
             <span id="progress-bar-percent">0%</span>
         </div>
         <div style="width:100%; height:14px; background:var(--win95-recessed); border:2px solid var(--win95-lo); overflow:hidden;">
-            <div id="progress-bar-fill" style="height:100%; width:0%; background:var(--accent-red);"></div>
+            <div id="progress-bar-fill" style="height:100%; width:0%; background:linear-gradient(90deg, #e62e2e 0%, #ffd43b 100%);"></div>
         </div>
     </div>
 
     <section id="section-about" class="main-section section-block" data-section="about">
-        <div class="section-header-row"><h2 class="section-title">О НАС</h2></div>
+        <div class="section-header-row"><h2 class="section-title">О НАС <i class="material-icons-round" style="color:#cfefff;">ac_unit</i></h2></div>
         <div id="about-container" class="about-box">
             <p class="i18n-translatability" data-original="Информация пока не добавлена.">Информация пока не добавлена.</p>
         </div>
     </section>
 
     <section id="section-posts" class="main-section section-block" data-section="posts">
-        <div class="section-header-row"><h2 class="section-title">ПОСТЫ</h2></div>
+        <div class="section-header-row"><h2 class="section-title">ПОСТЫ <svg class="inline-svg-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#ffd43b" stroke-width="2" aria-hidden="true"><polygon points="12 2 5 11 9 11 4 18 20 18 15 11 19 11" fill="#2ecc71"/><rect x="10" y="18" width="4" height="4" fill="#a67c52"/></svg></h2></div>
         <div class="search-row">
             <div class="search-input-wrapper">
                 <i class="material-icons-round search-icon">search</i>
@@ -2958,12 +3393,12 @@
             </button>
         </div>
         <div id="container-posts" class="grid-display">
-            <div class="card media-card-stable" style="grid-column: 1 / -1;"><p style="text-align:center; color:#888;">Загрузка...</p></div>
+            <div class="card media-card-stable" style="grid-column: 1 / -1;"><p style="text-align:center; color:#b8d0e8;">Загрузка...</p></div>
         </div>
     </section>
 
     <section id="section-articles" class="main-section section-block" data-section="articles">
-        <div class="section-header-row"><h2 class="section-title">СТАТЬИ</h2></div>
+        <div class="section-header-row"><h2 class="section-title">СТАТЬИ <i class="material-icons-round">description</i></h2></div>
         <div class="search-row">
             <div class="search-input-wrapper">
                 <i class="material-icons-round search-icon">search</i>
@@ -2974,12 +3409,12 @@
             </button>
         </div>
         <div id="container-articles" class="grid-display">
-            <div class="card media-card-stable" style="grid-column: 1 / -1;"><p style="text-align:center; color:#888;">Загрузка...</p></div>
+            <div class="card media-card-stable" style="grid-column: 1 / -1;"><p style="text-align:center; color:#b8d0e8;">Загрузка...</p></div>
         </div>
     </section>
 
     <section id="section-photo" class="main-section section-block" data-section="photo">
-        <div class="section-header-row"><h2 class="section-title">ФОТОГАЛЕРЕЯ</h2></div>
+        <div class="section-header-row"><h2 class="section-title">ФОТОГАЛЕРЕЯ <i class="material-icons-round">photo_camera</i></h2></div>
         <div class="search-row">
             <div class="search-input-wrapper">
                 <i class="material-icons-round search-icon">search</i>
@@ -2990,12 +3425,12 @@
             </button>
         </div>
         <div id="container-photo" class="grid-display">
-            <div class="card media-card-stable" style="grid-column: 1 / -1;"><p style="text-align:center; color:#888;">Загрузка...</p></div>
+            <div class="card media-card-stable" style="grid-column: 1 / -1;"><p style="text-align:center; color:#b8d0e8;">Загрузка...</p></div>
         </div>
     </section>
 
     <section id="section-video" class="main-section section-block" data-section="video">
-        <div class="section-header-row"><h2 class="section-title">ВИДЕОАРХИВ</h2></div>
+        <div class="section-header-row"><h2 class="section-title">ВИДЕОАРХИВ <svg class="inline-svg-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#ffd43b" stroke-width="2" aria-hidden="true"><rect x="3" y="8" width="18" height="4" fill="#e62e2e"/><rect x="5" y="12" width="14" height="9" fill="#c92a2a"/><path d="M12 8v13"/><path d="M12 8C12 5 9 3 7 4.5S8 8 12 8zM12 8c0-3 3-5 5-3.5S16 8 12 8z"/></svg></h2></div>
         <div class="search-row">
             <div class="search-input-wrapper">
                 <i class="material-icons-round search-icon">search</i>
@@ -3006,12 +3441,12 @@
             </button>
         </div>
         <div id="container-video" class="grid-display">
-            <div class="card media-card-stable" style="grid-column: 1 / -1;"><p style="text-align:center; color:#888;">Загрузка...</p></div>
+            <div class="card media-card-stable" style="grid-column: 1 / -1;"><p style="text-align:center; color:#b8d0e8;">Загрузка...</p></div>
         </div>
     </section>
 
     <section id="section-music" class="main-section section-block" data-section="music">
-        <div class="section-header-row"><h2 class="section-title">МУЗЫКАЛЬНЫЙ АРХИВ</h2></div>
+        <div class="section-header-row"><h2 class="section-title">МУЗЫКАЛЬНЫЙ АРХИВ <svg class="inline-svg-icon" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#ffd43b" stroke-width="2" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" fill="#b38600"/><path d="M10 21h4"/></svg></h2></div>
         <div class="search-row">
             <div class="search-input-wrapper">
                 <i class="material-icons-round search-icon">search</i>
@@ -3022,12 +3457,12 @@
             </button>
         </div>
         <div id="container-music" class="grid-display">
-            <div class="card media-card-stable" style="grid-column: 1 / -1;"><p style="text-align:center; color:#888;">Загрузка...</p></div>
+            <div class="card media-card-stable" style="grid-column: 1 / -1;"><p style="text-align:center; color:#b8d0e8;">Загрузка...</p></div>
         </div>
     </section>
 
     <section id="section-books" class="main-section section-block" data-section="books">
-        <div class="section-header-row"><h2 class="section-title">БИБЛИОТЕКА</h2></div>
+        <div class="section-header-row"><h2 class="section-title">БИБЛИОТЕКА <i class="material-icons-round">menu_book</i></h2></div>
         <div class="search-row">
             <div class="search-input-wrapper">
                 <i class="material-icons-round search-icon">search</i>
@@ -3038,7 +3473,7 @@
             </button>
         </div>
         <div id="container-books" class="grid-display">
-            <div class="card media-card-stable" style="grid-column: 1 / -1;"><p style="text-align:center; color:#888;">Загрузка...</p></div>
+            <div class="card media-card-stable" style="grid-column: 1 / -1;"><p style="text-align:center; color:#b8d0e8;">Загрузка...</p></div>
         </div>
     </section>
 </main>
@@ -3046,6 +3481,7 @@
 <div id="post-page"></div>
 
 <div class="modal-overlay" id="auth-modal">
+    <canvas id="auth-snow-canvas" aria-hidden="true"></canvas>
     <div class="modal-card">
         <button type="button" onclick="closeAuthModal()" style="position: absolute; top: 22px; right: 22px; background: none; border: none; color: #fff; cursor: pointer;"><i class="material-icons-round" style="color:#fff;">close</i></button>
         <h4 id="auth-modal-title">Регистрация</h4>
@@ -3086,10 +3522,11 @@
 
 <footer class="site-footer">
     <div class="footer-window" id="footer-window">
-        <div class="win95-titlebar"><span>SYSTEM.SYS</span><span>[_][X]</span></div>
+        <div class="win95-titlebar"><span class="titlebar-with-icon"><svg class="inline-svg-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="#ffd43b" stroke-width="2" aria-hidden="true"><polygon points="12 2 5 11 9 11 4 18 20 18 15 11 19 11" fill="#2ecc71"/><rect x="10" y="18" width="4" height="4" fill="#a67c52"/></svg> NEW_YEAR.SYS</span><span>[_][X]</span></div>
         <div class="footer-body">
             <div class="footer-copyright">
-                &copy; 2026 МАРКСИСТСКАЯ ИНИЦИАТИВА. ВСЕ ПРАВА ЗАЩИЩЕНЫ.
+                &copy; 2026–2027 МАРКСИСТСКАЯ ИНИЦИАТИВА. С НОВЫМ ГОДОМ!
+                <i class="material-icons-round" style="font-size:14px; color:#cfefff;">ac_unit</i>
             </div>
             <button type="button" class="debug-toggle-btn" onclick="toggleDebugConsole()">КОНСОЛЬ</button>
         </div>
