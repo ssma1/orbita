@@ -14,7 +14,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
         import {
-            getFirestore, collection, query, orderBy, getDocs, doc, getDoc,
+            initializeFirestore, collection, query, orderBy, getDocs, doc, getDoc,
             updateDoc, increment
         } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
         import {
@@ -39,7 +39,10 @@
 
         try {
             const app = initializeApp(firebaseConfig);
-            db = getFirestore(app);
+            db = initializeFirestore(app, {
+                experimentalAutoDetectLongPolling: true,
+                useFetchStreams: false
+            });
             auth = getAuth(app);
         } catch (err) {
             pushDebugError("Firebase init error: " + (err && err.message ? err.message : String(err)));
@@ -61,8 +64,8 @@
 
         // ========== ОЧЕРЕДЬ, КЭШ И РЕТРАИ FIRESTORE ==========
         const SECTION_IDS = ['posts', 'articles', 'photo', 'video', 'music', 'books'];
-        const sectionCache = new Map();       // sectionId -> { docs, ts }
-        const sectionInFlight = new Map();    // sectionId -> Promise
+        const sectionCache = new Map();
+        const sectionInFlight = new Map();
         const queuedSections = new Set();
         const firestoreQueue = [];
         let queueTimer = null;
@@ -74,6 +77,10 @@
 
         function sleep(ms) {
             return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        function isOfflineLikeError(errText) {
+            return /offline|unavailable|network|timed out|timeout|failed to fetch/i.test(errText || "");
         }
 
         async function fetchWithRetry(taskFn, label, retries = 3) {
@@ -104,11 +111,10 @@
                 return;
             }
 
-            const entry = { key, fn, delayAfter };
+            firestoreQueue.push({ key, fn, delayAfter });
             if (highPriority) {
-                firestoreQueue.unshift(entry);
-            } else {
-                firestoreQueue.push(entry);
+                const moved = firestoreQueue.pop();
+                firestoreQueue.unshift(moved);
             }
             runFirestoreQueue();
         }
@@ -760,13 +766,19 @@
 
                 if (currentLang !== 'ru') applyLanguage(currentLang);
             } catch (err) {
-                pushDebugError("openPostPage error: " + formatErrorText(err));
-                currentPostId = null;
-                currentPostSection = null;
+                const errText = formatErrorText(err);
+                pushDebugError("openPostPage error: " + errText);
+                const msg = isOfflineLikeError(errText)
+                    ? "Не удалось загрузить публикацию: нет соединения с сервером."
+                    : `Не удалось загрузить публикацию: ${escapeHTML(errText)}`;
+
                 postPage.innerHTML = `
                     <div class="post-page-container slide-up">
                         <button type="button" class="back-btn" onclick="closePostPage()"><i class="material-icons-round">arrow_back</i> Назад</button>
-                        <div class="post-page-card"><div class="error-box-win95">Ошибка открытия публикации: ${escapeHTML(formatErrorText(err))}</div></div>
+                        <div class="post-page-card">
+                            <div class="error-box-win95" style="margin-bottom:14px;">${msg}</div>
+                            <button type="button" onclick="openPostPage('${escapeJsAttr(sectionId)}', '${escapeJsAttr(postId)}')" class="win95-btn" style="display:block; margin:0 auto; padding:10px 20px; width:auto;">ПОВТОРИТЬ</button>
+                        </div>
                     </div>
                 `;
             }
@@ -1375,6 +1387,11 @@
         };
 
         // ========== ЗАГРУЗКА ДАННЫХ ИЗ FIRESTORE ==========
+        window.retryAboutText = function() {
+            aboutLoaded = false;
+            enqueueFirestoreTask('about', () => initAboutText(true), { highPriority: true, delayAfter: 500 });
+        };
+
         async function initAboutText(force = false) {
             const aboutContainer = document.getElementById("about-container");
             if (!aboutContainer) return;
@@ -1396,7 +1413,13 @@
             } catch (err) {
                 const errText = formatErrorText(err);
                 pushDebugError("initAboutText: " + errText);
-                aboutContainer.innerHTML = `<div class="error-box-win95">Ошибка загрузки «О нас»: ${escapeHTML(errText)}</div>`;
+                const msg = isOfflineLikeError(errText)
+                    ? "Не удалось загрузить «О нас»: нет соединения с сервером."
+                    : `Ошибка загрузки «О нас»: ${escapeHTML(errText)}`;
+                aboutContainer.innerHTML = `
+                    <div class="error-box-win95" style="margin-bottom:14px;">${msg}</div>
+                    <button type="button" onclick="retryAboutText()" class="win95-btn" style="display:block; margin:0 auto; padding:10px 20px; width:auto;">ПОВТОРИТЬ</button>
+                `;
             }
             if (currentLang !== 'ru') applyLanguage(currentLang);
         }
@@ -1465,9 +1488,12 @@
                 } catch (err) {
                     const errText = formatErrorText(err);
                     pushDebugError(`loadSectionData(${sectionId}): ${errText}`);
+                    const msg = isOfflineLikeError(errText)
+                        ? "Не удалось загрузить публикации: нет соединения с сервером."
+                        : `Не удалось загрузить публикации [${escapeHTML(sectionId)}]: ${escapeHTML(errText)}`;
                     container.innerHTML = `
                         <div class="card media-card-stable" style="grid-column: 1 / -1;">
-                            <div class="error-box-win95" style="margin-bottom:14px;">Ошибка загрузки [${escapeHTML(sectionId)}]: ${escapeHTML(errText)}</div>
+                            <div class="error-box-win95" style="margin-bottom:14px;">${msg}</div>
                             <button type="button" onclick="loadSectionData('${escapeJsAttr(sectionId)}', true)" class="win95-btn" style="display:block; margin:0 auto; padding:10px 20px; width:auto;">ПОВТОРИТЬ</button>
                         </div>
                     `;
@@ -1667,7 +1693,6 @@
                 switchTab(initialTab);
             }
 
-            // Шаг 1: цитаты + текущая вкладка (сразу, приоритетно)
             enqueueFirestoreTask('quotes', () => initDynamicQuotes(), { highPriority: true, delayAfter: 600 });
             if (initialTab === 'about') {
                 enqueueFirestoreTask('about', () => initAboutText(false), { highPriority: true, delayAfter: 1000 });
@@ -1676,7 +1701,6 @@
                 enqueueFirestoreTask('about', () => initAboutText(false), { highPriority: false, delayAfter: STAGGER_DELAY_MS });
             }
 
-            // Шаг 2: остальные разделы — по очереди с интервалом ~1с
             SECTION_IDS.filter(id => id !== initialTab).forEach((id) => {
                 if (queuedSections.has(id)) return;
                 queuedSections.add(id);
@@ -1785,7 +1809,6 @@
     </script>
 
     <style>
-        /* Стили без изменений */
         :root {
             --bg-dark: #071426;
             --win95-dark: #102822;
